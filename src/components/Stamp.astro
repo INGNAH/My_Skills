@@ -1,0 +1,41 @@
+---
+export interface Props {
+  tone?: 'done' | 'accent' | 'neutral';
+  class?: string;
+}
+
+const { tone = 'done', class: className = '' } = Astro.props;
+---
+
+<span class:list={['hand-stamp', `tone-${tone}`, className]}>
+  <slot />
+</span>
+
+<style>
+  .hand-stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font: 13px/1.4 var(--disp);
+    padding: 1px 8px;
+    border: 2px solid currentColor;
+    border-radius: 11px 7px 10px 8px;
+    transform: rotate(-3deg);
+    white-space: nowrap;
+  }
+
+  .tone-done {
+    background: var(--done);
+    color: var(--done-ink);
+  }
+
+  .tone-accent {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .tone-neutral {
+    background: var(--chip);
+    color: var(--ink);
+  }
+</style>

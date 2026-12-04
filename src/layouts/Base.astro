@@ -1,0 +1,82 @@
+---
+import '../styles/tokens.css';
+import '../styles/global.css';
+import SearchBar from '../components/SearchBar.astro';
+import ThemeToggle from '../components/ThemeToggle.astro';
+import { SITE_CONFIG, pageUrl } from '../data/site';
+
+export interface Props {
+  title?: string;
+  description?: string;
+  showSearch?: boolean;
+}
+
+const {
+  title = SITE_CONFIG.title,
+  description = SITE_CONFIG.description,
+  showSearch = true,
+} = Astro.props;
+
+const fullTitle = title === SITE_CONFIG.title ? title : `${title} · ${SITE_CONFIG.title}`;
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+
+    {/* 防闪烁主题读取（跟随系统 + localStorage 手动覆盖） */}
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('skill-handbook-theme');
+          if (saved === 'light' || saved === 'dark') {
+            document.documentElement.setAttribute('data-theme', saved);
+          }
+        } catch {}
+      })();
+    </script>
+
+    {/* Google Fonts（加载失败自动回退 tokens.css 系统字体栈） */}
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Patrick+Hand&family=ZCOOL+KuaiLe&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="site-header">
+        <a href={pageUrl('/')} class="brand-link">
+          <span class="brand-title">{SITE_CONFIG.title}</span>
+          {/* 手绘波浪荧光下划线 SVG */}
+          <svg
+            class="brand-underline"
+            viewBox="0 0 180 8"
+            preserveAspectRatio="none"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M2 5.2Q46 1.8 92 4.6T178 3.8"
+              stroke="currentColor"
+              stroke-width="4.5"
+              stroke-linecap="round"
+            />
+          </svg>
+        </a>
+
+        <div class="header-controls">
+          {showSearch && <SearchBar />}
+          <ThemeToggle />
+        </div>
+      </header>
+
+      <slot />
+    </div>
+  </body>
+</html>

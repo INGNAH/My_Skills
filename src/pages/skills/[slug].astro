@@ -1,0 +1,124 @@
+---
+/**
+ * R1 极简占位详情页（A4：仅展示面包屑、名称、summary、外链按钮与直出 Markdown，R4 按 §5.6 重做）
+ */
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+import { getCategoryMeta } from '../../data/categories';
+import { pageUrl } from '../../data/site';
+import { getPublishedSkills, getSkillSlug, type SkillEntry } from '../../utils/skills';
+
+export async function getStaticPaths() {
+  const skills = await getPublishedSkills();
+  return skills.map((skill) => ({
+    params: { slug: getSkillSlug(skill) },
+    props: { skill },
+  }));
+}
+
+interface Props {
+  skill: SkillEntry;
+}
+
+const { skill } = Astro.props;
+const { Content } = await render(skill);
+const catMeta = getCategoryMeta(skill.data.category);
+---
+
+<Base title={skill.data.name} description={skill.data.summary} showSearch={false}>
+  <main class="detail-placeholder">
+    <nav class="breadcrumb" aria-label="面包屑">
+      <a href={pageUrl('/')}>全部技能</a>
+      <span aria-hidden="true">›</span>
+      <a href={pageUrl(`/category/${catMeta.slug}`)}>{skill.data.category}</a>
+      <span aria-hidden="true">›</span>
+      <span>{skill.data.name}</span>
+    </nav>
+
+    <header class="detail-head">
+      <h1>{skill.data.name}</h1>
+      <p class="detail-summary">{skill.data.summary}</p>
+      <a
+        href={skill.data.link}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="open-ext-btn"
+      >
+        <span>打开链接</span>
+        <Icon name="arrow-up-right" size={16} />
+      </a>
+    </header>
+
+    <article class="detail-body">
+      <Content />
+    </article>
+  </main>
+</Base>
+
+<style>
+  .detail-placeholder {
+    max-width: 780px;
+    margin: 20px auto 0;
+  }
+
+  .breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--sub);
+    margin-bottom: 16px;
+  }
+
+  .breadcrumb a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+
+  .detail-head {
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: var(--r-hand);
+    padding: 18px 20px;
+    margin-bottom: 18px;
+  }
+
+  .detail-head h1 {
+    margin: 0 0 8px;
+    font-family: var(--disp);
+    font-size: 26px;
+    font-weight: 400;
+  }
+
+  .detail-summary {
+    margin: 0 0 14px;
+    font-size: 15px;
+    color: var(--sub);
+  }
+
+  .open-ext-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: 2px solid var(--line);
+    border-radius: var(--r-hand);
+    box-shadow: 2px 3px 0 var(--shadow);
+    font-size: 14px;
+  }
+
+  .detail-body {
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: var(--r-hand);
+    padding: 18px 20px;
+  }
+
+  .detail-body :global(a) {
+    border-bottom: 1.5px dashed var(--line);
+  }
+</style>

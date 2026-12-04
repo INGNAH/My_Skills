@@ -1,0 +1,32 @@
+---
+import Base from '../layouts/Base.astro';
+import Sidebar from '../components/Sidebar.astro';
+import SkillCard from '../components/SkillCard.astro';
+import { getPublishedSkills, summarizeCategories } from '../utils/skills';
+
+const skills = await getPublishedSkills();
+const categories = summarizeCategories(skills);
+---
+
+<Base>
+  <div class="workspace-grid">
+    <Sidebar categories={categories} totalCount={skills.length} activeSlug="all" />
+
+    <main aria-label="全部技能列表">
+      <div class="masonry-status">
+        <strong>全部技能</strong>
+        <span class="masonry-count">
+          共 <span data-visible-count>{skills.length}</span> 项
+        </span>
+      </div>
+
+      <div class="masonry-wall">
+        {skills.map((skill) => <SkillCard skill={skill} />)}
+      </div>
+
+      <div class="empty-note" data-empty-search hidden>
+        没有找到匹配的 Skill，换个关键词试试吧。
+      </div>
+    </main>
+  </div>
+</Base>

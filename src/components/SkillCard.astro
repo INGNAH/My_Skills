@@ -1,0 +1,270 @@
+---
+import Icon from './Icon.astro';
+import Tape from './Tape.astro';
+import { getCategoryMeta } from '../data/categories';
+import { pageUrl, withBase } from '../data/site';
+import { getCardRotation } from '../utils/hash';
+import { getSkillSlug, type SkillEntry } from '../utils/skills';
+
+export interface Props {
+  skill: SkillEntry;
+}
+
+const { skill } = Astro.props;
+const slug = getSkillSlug(skill);
+const { name, category, summary, link, cover, rating, tools = [], addedAt, tags = [] } = skill.data;
+
+const catMeta = getCategoryMeta(category);
+const rot = getCardRotation(slug);
+const detailHref = pageUrl(`/skills/${slug}`);
+const searchText = [name, summary, category, ...tags, ...tools].join(' ');
+
+const toolIconMap: Record<string, string> = {
+  claude: 'tool-claude',
+  codex: 'tool-codex',
+  agy: 'tool-agy',
+};
+---
+
+<div class="masonry-item" data-skill-item data-search-text={searchText}>
+  <article class="skill-card" style={`--rot: ${rot};`}>
+    {/* 1. 顶部居中胶带（46×14, -2°, 颜色=分类色） */}
+    <Tape colorVar={catMeta.colorVar} />
+
+    {/* 2. 可选拍立得封面（有图 4px 白边，无图不显示） */}
+    {
+      cover && (
+        <div class="polaroid-frame">
+          <img src={withBase(cover)} alt={name} loading="lazy" />
+        </div>
+      )
+    }
+
+    {/* 3. 分类小字（≥13px） */}
+    <div class="card-category">{category}</div>
+
+    {/* 4. 名称（ZCOOL KuaiLe 20px）+ 右上角 ↗ 外链手绘箭头 */}
+    <div class="card-title-row">
+      <h2 class="card-title">
+        <a href={detailHref} class="card-stretched-link">{name}</a>
+      </h2>
+      <a
+        href={link}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="card-ext-btn"
+        aria-label={`在新窗口打开 ${name} 源链接`}
+        title="打开源链接"
+      >
+        <Icon name="arrow-up-right" size={18} />
+      </a>
+    </div>
+
+    {/* 5. 简介，最多 3 行省略 */}
+    <p class="card-summary">{summary}</p>
+
+    {/* 6. 底栏：推荐指数（手绘星星）· 适用工具小图标 · 添加日期 */}
+    <footer class="card-meta">
+      <div class="meta-left">
+        {
+          typeof rating === 'number' && rating > 0 && (
+            <span class="rating-stars" aria-label={`推荐指数 ${rating} 星`} title={`推荐指数 ${rating}/5`}>
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <Icon
+                  name={idx < rating ? 'star-filled' : 'star'}
+                  size={14}
+                  class={idx < rating ? 'star-on' : 'star-off'}
+                />
+              ))}
+            </span>
+          )
+        }
+
+        {
+          tools.length > 0 && (
+            <span class="tool-badges" aria-label={`适用工具: ${tools.join(', ')}`}>
+              {tools.map((t) => {
+                const key = t.toLowerCase();
+                return (
+                  <span class="tool-item" title={t}>
+                    <Icon name={toolIconMap[key] || 'cat-tools'} size={14} />
+                  </span>
+                );
+              })}
+            </span>
+          )
+        }
+      </div>
+
+      <time class="meta-date" datetime={addedAt}>{addedAt}</time>
+    </footer>
+  </article>
+</div>
+
+<style>
+  .skill-card {
+    position: relative;
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: var(--r-hand);
+    padding: 15px 14px 11px;
+    box-shadow: 3px 4px 0 var(--shadow);
+    transform: rotate(var(--rot, 0deg));
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+  }
+
+  .skill-card:hover {
+    transform: rotate(0deg) translateY(-2px);
+    box-shadow: 4px 6px 0 var(--shadow);
+  }
+
+  .polaroid-frame {
+    background: #ffffff;
+    padding: 4px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-hand);
+    margin-bottom: 4px;
+  }
+
+  .polaroid-frame img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+
+  .card-category {
+    font-size: 13px;
+    line-height: 1.3;
+    color: var(--sub);
+  }
+
+  .card-title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .card-title {
+    margin: 0;
+    font-family: var(--disp);
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--ink);
+    word-break: break-word;
+  }
+
+  /* 整卡点击进入详情页 */
+  .card-stretched-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+  }
+
+  /* 右上角 ↗ 独立打开外链 */
+  .card-ext-btn {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin-top: -2px;
+    margin-right: -4px;
+    border-radius: var(--r-hand);
+    color: var(--sub);
+    flex-shrink: 0;
+    transition: background-color 0.12s ease, color 0.12s ease;
+  }
+
+  .card-ext-btn:hover {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .card-summary {
+    margin: 2px 0 4px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+
+  .card-meta {
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px dashed color-mix(in srgb, var(--line) 38%, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--sub);
+  }
+
+  .meta-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .rating-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .star-on {
+    color: #d99b26;
+  }
+
+  :global(:root[data-theme='dark']) .star-on {
+    color: var(--accent);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .star-on {
+      color: var(--accent);
+    }
+  }
+
+  .star-off {
+    color: var(--sub);
+    opacity: 0.45;
+  }
+
+  .tool-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--sub);
+  }
+
+  .tool-item {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .meta-date {
+    font-family: var(--num);
+    font-size: 14px;
+    color: var(--sub);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+</style>

@@ -1,0 +1,30 @@
+---
+export interface Props {
+  colorVar?: string;
+  class?: string;
+}
+
+const { colorVar = '--m1', class: className = '' } = Astro.props;
+---
+
+<span
+  class:list={['hand-tape', className]}
+  style={`--tape-bg: var(${colorVar});`}
+  aria-hidden="true"></span>
+
+<style>
+  .hand-tape {
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    width: 46px;
+    height: 14px;
+    margin-left: -23px;
+    background: var(--tape-bg, var(--m1));
+    opacity: var(--tape-opacity, 0.82);
+    transform: rotate(-2deg);
+    border-radius: 2px;
+    pointer-events: none;
+    z-index: 2;
+  }
+</style>

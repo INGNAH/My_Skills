@@ -1,0 +1,65 @@
+---
+import Base from '../../layouts/Base.astro';
+import Sidebar from '../../components/Sidebar.astro';
+import SkillCard from '../../components/SkillCard.astro';
+import { getCategoryMeta } from '../../data/categories';
+import {
+  getPublishedSkills,
+  summarizeCategories,
+  type CategoryWithCount,
+  type SkillEntry,
+} from '../../utils/skills';
+
+export async function getStaticPaths() {
+  const allSkills = await getPublishedSkills();
+  const categories = summarizeCategories(allSkills);
+
+  return categories.map((cat) => ({
+    params: { slug: cat.slug },
+    props: {
+      category: cat,
+      categories,
+      totalCount: allSkills.length,
+      skills: allSkills.filter(
+        (s) => getCategoryMeta(s.data.category).slug === cat.slug
+      ),
+    },
+  }));
+}
+
+interface Props {
+  category: CategoryWithCount;
+  categories: CategoryWithCount[];
+  totalCount: number;
+  skills: SkillEntry[];
+}
+
+const { category, categories, totalCount, skills } = Astro.props;
+---
+
+<Base title={category.name}>
+  <div class="workspace-grid">
+    <Sidebar
+      categories={categories}
+      totalCount={totalCount}
+      activeSlug={category.slug}
+    />
+
+    <main aria-label={`${category.name} 技能列表`}>
+      <div class="masonry-status">
+        <strong>{category.name}</strong>
+        <span class="masonry-count">
+          共 <span data-visible-count>{skills.length}</span> 项
+        </span>
+      </div>
+
+      <div class="masonry-wall">
+        {skills.map((skill) => <SkillCard skill={skill} />)}
+      </div>
+
+      <div class="empty-note" data-empty-search hidden>
+        当前分类下没有匹配的 Skill。
+      </div>
+    </main>
+  </div>
+</Base>

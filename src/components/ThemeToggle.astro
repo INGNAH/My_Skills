@@ -1,0 +1,99 @@
+---
+import Icon from './Icon.astro';
+---
+
+<button
+  type="button"
+  class="theme-toggle"
+  id="theme-toggle-btn"
+  aria-label="切换浅色或黑板深色主题"
+  title="切换浅色 / 黑板深色"
+>
+  <span class="icon-light">
+    <Icon name="sun" size={18} />
+  </span>
+  <span class="icon-dark">
+    <Icon name="moon" size={18} />
+  </span>
+  <span class="theme-label" data-theme-text>纸张</span>
+</button>
+
+<script is:inline>
+  (() => {
+    const STORAGE_KEY = 'skill-handbook-theme';
+    const btn = document.getElementById('theme-toggle-btn');
+    if (!btn) return;
+
+    const labelEl = btn.querySelector('[data-theme-text]');
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+
+    function getEffectiveTheme() {
+      const explicit = document.documentElement.getAttribute('data-theme');
+      if (explicit === 'dark' || explicit === 'light') return explicit;
+      return media.matches ? 'dark' : 'light';
+    }
+
+    function syncUI() {
+      const current = getEffectiveTheme();
+      btn.setAttribute('data-current', current);
+      if (labelEl) {
+        labelEl.textContent = current === 'dark' ? '黑板' : '纸张';
+      }
+    }
+
+    btn.addEventListener('click', () => {
+      const next = getEffectiveTheme() === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try {
+        localStorage.setItem(STORAGE_KEY, next);
+      } catch {}
+      syncUI();
+    });
+
+    media.addEventListener('change', () => {
+      try {
+        if (!localStorage.getItem(STORAGE_KEY)) syncUI();
+      } catch {
+        syncUI();
+      }
+    });
+
+    syncUI();
+  })();
+</script>
+
+<style>
+  .theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: var(--r-hand);
+    box-shadow: 2px 3px 0 var(--shadow);
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1.2;
+    flex-shrink: 0;
+    transition: transform 0.15s ease;
+  }
+
+  .theme-toggle:hover {
+    transform: translateY(-1px);
+  }
+
+  .icon-light,
+  .icon-dark {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .theme-toggle[data-current='dark'] .icon-light {
+    display: none;
+  }
+
+  .theme-toggle:not([data-current='dark']) .icon-dark {
+    display: none;
+  }
+</style>

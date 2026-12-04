@@ -1,0 +1,216 @@
+/* 全局重置与米白点阵纸背景（§5.2 / §5.3 / §5.8） */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  font: 14px/1.6 var(--body);
+  background-color: var(--paper);
+  background-image: radial-gradient(var(--dot) 1.2px, transparent 1.3px);
+  background-size: 18px 18px;
+  overflow-x: hidden;
+}
+
+/* 严禁默认蓝色链接（§5.8 #6） */
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+code,
+pre {
+  font-family: var(--body);
+  font-size: 13px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* 焦点可见性（手账虚线框） */
+:focus-visible {
+  outline: 2px dashed var(--line);
+  outline-offset: 3px;
+}
+
+/* 容器与顶栏 */
+.page-shell {
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 0 20px 48px;
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0 16px;
+  border-bottom: 2px dashed color-mix(in srgb, var(--line) 45%, transparent);
+  flex-wrap: wrap;
+}
+
+.brand-link {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.brand-title {
+  margin: 0;
+  font-family: var(--disp);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ink);
+  letter-spacing: 0.5px;
+}
+
+.brand-underline {
+  width: 100%;
+  height: 7px;
+  color: var(--accent);
+  display: block;
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 320px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+/* 主体双栏结构（§5.3） */
+.workspace-grid {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  padding-top: 22px;
+}
+
+/* 瀑布流（§2 / §5.3：CSS columns，列间距 28px） */
+.masonry-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: var(--sub);
+}
+
+.masonry-status strong {
+  color: var(--ink);
+  font-family: var(--disp);
+  font-weight: 400;
+  font-size: 18px;
+}
+
+.masonry-count {
+  font-family: var(--num);
+  font-size: 15px;
+}
+
+.masonry-wall {
+  column-count: 3;
+  column-gap: 28px;
+}
+
+@media (min-width: 1440px) {
+  .masonry-wall {
+    column-count: 4;
+  }
+}
+
+.masonry-item {
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  padding: 10px 4px 20px;
+}
+
+.empty-note {
+  background: var(--card);
+  border: 2px dashed var(--line);
+  border-radius: var(--r-hand);
+  padding: 28px 20px;
+  text-align: center;
+  color: var(--sub);
+  font-size: 15px;
+  margin-top: 12px;
+}
+
+/* 平板（640–1023px）：顶部贴纸行 + 2 列瀑布流 */
+@media (max-width: 1023px) {
+  .workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding-top: 14px;
+  }
+
+  .masonry-wall {
+    column-count: 2;
+    column-gap: 22px;
+  }
+}
+
+/* 手机（<640px，含 375px 必测）：单列无横滚 */
+@media (max-width: 639px) {
+  .page-shell {
+    padding: 0 14px 36px;
+  }
+
+  .site-header {
+    gap: 10px;
+    padding: 14px 0 12px;
+  }
+
+  .brand-title {
+    font-size: 22px;
+  }
+
+  .header-controls {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .masonry-wall {
+    column-count: 1;
+    column-gap: 0;
+  }
+
+  .masonry-item {
+    padding: 10px 2px 16px;
+  }
+}
+
+/* §5.8 #5：减少动效无障碍兜底 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,381 @@
+---
+import Icon from './Icon.astro';
+import Tape from './Tape.astro';
+import Stamp from './Stamp.astro';
+import { SITE_CONFIG, pageUrl } from '../data/site';
+import type { CategoryWithCount } from '../utils/skills';
+
+export interface Props {
+  categories: CategoryWithCount[];
+  totalCount: number;
+  activeSlug?: string;
+}
+
+const { categories, totalCount, activeSlug = 'all' } = Astro.props;
+---
+
+<aside class="sidebar-wrap" aria-label="技能分类目录">
+  <div class="sidebar-card">
+    <nav class="cat-nav">
+      <a
+        href={pageUrl('/')}
+        class:list={['cat-item', { 'is-active': activeSlug === 'all' }]}
+        aria-current={activeSlug === 'all' ? 'page' : undefined}
+      >
+        <span class="cat-item-inner">
+          <Icon name="cat-all" size={18} class="cat-icon" />
+          <span class="cat-name">全部技能</span>
+          <span class="cat-count">{totalCount}</span>
+        </span>
+      </a>
+
+      {
+        categories.map((cat) => {
+          const isActive = activeSlug === cat.slug;
+          return (
+            <a
+              href={pageUrl(`/category/${cat.slug}`)}
+              class:list={['cat-item', { 'is-active': isActive }]}
+              aria-current={isActive ? 'page' : undefined}
+            >
+              <span class="cat-item-inner">
+                <Icon name={cat.icon} size={18} class="cat-icon" />
+                <span
+                  class="cat-dot"
+                  style={`background: var(${cat.colorVar});`}
+                  aria-hidden="true"
+                />
+                <span class="cat-name">{cat.name}</span>
+                <span class="cat-count">{cat.count}</span>
+              </span>
+            </a>
+          );
+        })
+      }
+    </nav>
+
+    {
+      SITE_CONFIG.showAddSkillButton && (
+        <div class="add-skill-zone">
+          <button
+            type="button"
+            class="add-skill-btn"
+            id="open-add-skill-btn"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-controls="add-skill-popover"
+          >
+            <Icon name="plus" size={16} />
+            <span>新增 Skill</span>
+          </button>
+        </div>
+      )
+    }
+  </div>
+</aside>
+
+{
+  SITE_CONFIG.showAddSkillButton && (
+    <div class="note-backdrop" id="add-skill-popover" hidden>
+      <div
+        class="sticky-note-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="新增 Skill 口令"
+      >
+        <Tape colorVar="--m5" />
+        <div class="sticky-note-row">
+          <code class="cmd-text" id="add-skill-cmd">收录 &lt;链接&gt;</code>
+          <button type="button" class="copy-cmd-btn" id="copy-add-cmd-btn">
+            <Icon name="copy" size={15} />
+            <span>复制</span>
+          </button>
+        </div>
+        <div class="copied-feedback" id="add-copied-stamp" hidden>
+          <Stamp tone="done">已复制 ✓</Stamp>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+<script is:inline>
+  (() => {
+    const openBtn = document.getElementById('open-add-skill-btn');
+    const backdrop = document.getElementById('add-skill-popover');
+    const copyBtn = document.getElementById('copy-add-cmd-btn');
+    const stampEl = document.getElementById('add-copied-stamp');
+    if (!openBtn || !backdrop) return;
+
+    let stampTimer = null;
+
+    function openPopover() {
+      backdrop.hidden = false;
+      openBtn.setAttribute('aria-expanded', 'true');
+      if (stampEl) stampEl.hidden = true;
+    }
+
+    function closePopover() {
+      backdrop.hidden = true;
+      openBtn.setAttribute('aria-expanded', 'false');
+    }
+
+    openBtn.addEventListener('click', () => {
+      if (backdrop.hidden) openPopover();
+      else closePopover();
+    });
+
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closePopover();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !backdrop.hidden) {
+        closePopover();
+        openBtn.focus();
+      }
+    });
+
+    if (copyBtn) {
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText('收录 <链接>');
+          if (stampEl) {
+            stampEl.hidden = false;
+            clearTimeout(stampTimer);
+            stampTimer = setTimeout(() => {
+              stampEl.hidden = true;
+            }, 2000);
+          }
+        } catch {}
+      });
+    }
+  })();
+</script>
+
+<style>
+  .sidebar-wrap {
+    position: sticky;
+    top: 18px;
+    min-width: 0;
+  }
+
+  .sidebar-card {
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: var(--r-hand);
+    box-shadow: 3px 4px 0 var(--shadow);
+    padding: 12px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .cat-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .cat-item {
+    position: relative;
+    display: block;
+    padding: 7px 10px;
+    border-radius: var(--r-hand);
+    color: var(--ink);
+    font-size: 14px;
+    transition: transform 0.12s ease;
+  }
+
+  .cat-item:hover:not(.is-active) {
+    background: var(--chip);
+  }
+
+  /* §5.4 选中态：荧光笔黄色马克笔涂抹（不规则圆角 + 轻微倾斜色块） */
+  .cat-item.is-active {
+    color: var(--accent-ink);
+    font-weight: 500;
+  }
+
+  .cat-item.is-active::before {
+    content: '';
+    position: absolute;
+    inset: 2px 3px;
+    background: var(--accent);
+    border-radius: var(--r-marker);
+    transform: rotate(-0.8deg) skewX(-2deg);
+    z-index: 0;
+  }
+
+  .cat-item-inner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .cat-icon {
+    flex-shrink: 0;
+  }
+
+  .cat-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+
+  .cat-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cat-count {
+    font-family: var(--num);
+    font-size: 15px;
+    color: var(--sub);
+    flex-shrink: 0;
+  }
+
+  .cat-item.is-active .cat-count {
+    color: var(--accent-ink);
+  }
+
+  .add-skill-zone {
+    padding-top: 8px;
+    border-top: 1.5px dashed color-mix(in srgb, var(--line) 45%, transparent);
+  }
+
+  .add-skill-btn {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 10px;
+    background: transparent;
+    border: 2px dashed var(--line);
+    border-radius: var(--r-hand);
+    cursor: pointer;
+    font-size: 14px;
+    color: var(--ink);
+    transition: background-color 0.15s ease;
+  }
+
+  .add-skill-btn:hover {
+    background: var(--chip);
+  }
+
+  /* 便签浮层（A3） */
+  .note-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(30, 24, 18, 0.24);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+  }
+
+  .sticky-note-dialog {
+    position: relative;
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: var(--r-hand-lg);
+    box-shadow: 5px 6px 0 var(--shadow);
+    padding: 22px 20px 18px;
+    min-width: 260px;
+    max-width: 340px;
+    transform: rotate(-0.8deg);
+  }
+
+  .sticky-note-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--chip);
+    border: 1.5px dashed var(--line);
+    border-radius: var(--r-hand);
+    padding: 8px 10px;
+  }
+
+  .cmd-text {
+    font-size: 14px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .copy-cmd-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: 2px solid var(--line);
+    border-radius: var(--r-hand);
+    font-size: 13px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .copied-feedback {
+    margin-top: 10px;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  /* §5.3 平板与手机：顶部横向滚动「标签贴纸」行 */
+  @media (max-width: 1023px) {
+    .sidebar-wrap {
+      position: static;
+    }
+
+    .sidebar-card {
+      flex-direction: row;
+      align-items: center;
+      padding: 8px 10px;
+      gap: 8px;
+    }
+
+    .cat-nav {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      flex: 1;
+      min-width: 0;
+      padding: 2px 0;
+      scrollbar-width: thin;
+    }
+
+    .cat-item {
+      flex-shrink: 0;
+      border: 1.5px solid color-mix(in srgb, var(--line) 55%, transparent);
+      background: var(--paper);
+      padding: 5px 10px;
+    }
+
+    .add-skill-zone {
+      padding-top: 0;
+      padding-left: 8px;
+      border-top: 0;
+      border-left: 1.5px dashed color-mix(in srgb, var(--line) 45%, transparent);
+      flex-shrink: 0;
+    }
+
+    .add-skill-btn {
+      width: auto;
+      padding: 5px 10px;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+  }
+</style>

@@ -1,0 +1,19 @@
+---
+import fs from 'node:fs';
+interface Props { slug: string }
+const file = '.cache/repos.json';
+const repos = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+const repo = repos[Astro.props.slug];
+---
+{repo?.owner && (
+  <section aria-label="GitHub 项目信息">
+    <h2>项目信息</h2>
+    <a href={`https://github.com/${repo.owner}/${repo.name}`}>{repo.owner}/{repo.name}</a>
+    <p>星标 {repo.stars} · 分叉 {repo.forks} · 许可 {repo.license ?? '未标明'}</p>
+    <p>创建 {repo.createdAt?.slice(0,10)} · 最近推送 {repo.pushedAt?.slice(0,10)}</p>
+  </section>
+)}
+<style>
+  section { color: var(--ink); font-size: 14px; }
+  a { color: inherit; overflow-wrap: anywhere; text-decoration: underline; }
+</style>

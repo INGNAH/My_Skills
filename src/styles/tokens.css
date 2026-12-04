@@ -1,0 +1,74 @@
+/* §5.2 设计 Token：米白点阵纸（默认浅色） + 黑板粉笔风（深色覆写） */
+:root {
+  --paper: #fbf6ea;
+  --dot: #e4d9bf;
+  --ink: #4a4036;
+  --sub: #7a6e60;
+  --line: #6b5d4d;
+  --card: #fffdf5;
+  --chip: #fff8e1;
+  --shadow: rgba(90, 70, 40, 0.22);
+
+  /* 主强调：荧光笔黄（用于主按钮 / 侧栏马克笔涂抹选中态） */
+  --accent: #f4c95d;
+  --accent-ink: #3a3026;
+  --tape-opacity: 0.82;
+
+  /* 分类马卡龙色（卡片顶部胶带 & 侧栏小色点），按分类循环取 */
+  --m1: #f5d6e6;
+  --m2: #d9c8f7;
+  --m3: #b9ece9;
+  --m4: #c9e7b8;
+  --m5: #fde2b3;
+  --m6: #cfe0fa;
+
+  /* 手绘印章状态色（如「已复制 ✓」） */
+  --done: #a8dfb4;
+  --done-ink: #1e6b36;
+
+  /* 字体栈（严格只用这三种，加载失败平滑回退系统字体） */
+  --disp: "ZCOOL KuaiLe", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --num: "Patrick Hand", "Noto Sans SC", sans-serif;
+
+  /* 8 值不规则手绘圆角 */
+  --r-hand: 6px 14px 7px 12px / 12px 7px 14px 6px;
+  --r-hand-lg: 8px 18px 9px 16px / 16px 9px 18px 8px;
+  --r-marker: 11px 5px 13px 6px / 6px 12px 5px 11px;
+}
+
+/* 跟随系统深色（未手动锁定时） */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #1f2a26;
+    --dot: #2c3a34;
+    --ink: #eeeadb;
+    --sub: #b9bfb2;
+    --line: #d9d6c3;
+    --card: #26332e;
+    --chip: #2d3b35;
+    --shadow: rgba(0, 0, 0, 0.4);
+    --accent: #e8c35a;
+    --accent-ink: #231e17;
+    --tape-opacity: 0.45;
+    --done: #2f7344;
+    --done-ink: #e8ffee;
+  }
+}
+
+/* 手动切换为黑板深色 */
+:root[data-theme="dark"] {
+  --paper: #1f2a26;
+  --dot: #2c3a34;
+  --ink: #eeeadb;
+  --sub: #b9bfb2;
+  --line: #d9d6c3;
+  --card: #26332e;
+  --chip: #2d3b35;
+  --shadow: rgba(0, 0, 0, 0.4);
+  --accent: #e8c35a;
+  --accent-ink: #231e17;
+  --tape-opacity: 0.45;
+  --done: #2f7344;
+  --done-ink: #e8ffee;
+}
