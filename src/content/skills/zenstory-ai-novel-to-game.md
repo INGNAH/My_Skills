@@ -22,3 +22,7 @@ tags:
 ## 注意事项
 
 公开发布前确认改编授权。
+
+## 收录原文
+
+把小说改编成可玩游戏的 AI skill 合集：从文字冒险、策略经营到互动影游，一站式生成策划案、可运行代码与实机验收，适配 Claude Code / Codex 等 ｜ Agent skills for adapting novels into playable games

@@ -22,3 +22,7 @@ tags:
 ## 注意事项
 
 应用升级后重新确认兼容性。
+
+## 收录原文
+
+Antigravity 2.0 Chinese Localization Suite & Injector. 专为 2.0 新版 Electron 架构量身定制的零依赖中文汉化包。

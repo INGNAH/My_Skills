@@ -23,3 +23,7 @@ tags:
 ## 注意事项
 
 可用功能和生成额度取决于 Flow 账户。
+
+## 收录原文
+
+Antigravity 为 Google Flow 开发的插件，由 Antigravity 内置浏览器提供支持
