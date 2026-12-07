@@ -1,5 +1,6 @@
 ---
 import Icon from './Icon.astro';
+import { getRepoMeta, isGitHubUrl } from '../utils/repos';
 import Tape from './Tape.astro';
 import { getCategoryMeta } from '../data/categories';
 import { pageUrl, withBase } from '../data/site';
@@ -14,6 +15,7 @@ const { skill } = Astro.props;
 const slug = getSkillSlug(skill);
 const { name, category, summary, link, cover, rating, tools = [], addedAt, tags = [] } = skill.data;
 
+const repo = isGitHubUrl(link) ? getRepoMeta(slug) : undefined;
 const catMeta = getCategoryMeta(category);
 const rot = getCardRotation(slug);
 const detailHref = pageUrl(`/skills/${slug}`);
@@ -28,12 +30,13 @@ const toolIconMap: Record<string, string> = {
 const hasRating = typeof rating === 'number' && rating > 0;
 const hasTools = tools.length > 0;
 const fallbackTags =
-  !hasRating && !hasTools
+  !hasTools
     ? tags.filter((t) => t.trim() && t.trim() !== category.trim()).slice(0, 2)
     : [];
 ---
 
-<div class="masonry-item" data-skill-item data-search-text={searchText}>
+<div class="masonry-item" data-skill-item data-search-text={searchText} data-slug={slug} data-tags={JSON.stringify(tags)}
+  data-stars={repo?.stars ?? ''} data-pushed-at={repo?.pushedAt ?? ''} data-added-at={addedAt} data-rating={rating ?? ''}>
   <article class="skill-card" style={`--rot: ${rot};`}>
     {/* 1. 顶部居中胶带（46×14, -2°, 颜色=分类色） */}
     <Tape colorVar={catMeta.colorVar} />
@@ -73,19 +76,15 @@ const fallbackTags =
     {/* 6. 底栏：推荐指数（手绘星星）· 适用工具小图标 · 添加日期 */}
     <footer class="card-meta">
       <div class="meta-left">
-        {
-          typeof rating === 'number' && rating > 0 && (
-            <span class="rating-stars" aria-label={`推荐指数 ${rating} 星`} title={`推荐指数 ${rating}/5`}>
+        <span hidden={!hasRating} class="rating-stars" aria-label={`推荐指数 ${rating} 星`} title={`推荐指数 ${rating}/5`}>
               {Array.from({ length: 5 }).map((_, idx) => (
                 <Icon
-                  name={idx < rating ? 'star-filled' : 'star'}
+                  name={idx < (rating ?? 0) ? 'star-filled' : 'star'}
                   size={14}
-                  class={idx < rating ? 'star-on' : 'star-off'}
+                  class={idx < (rating ?? 0) ? 'star-on' : 'star-off'}
                 />
               ))}
-            </span>
-          )
-        }
+        </span>
 
         {
           tools.length > 0 && (
@@ -103,7 +102,7 @@ const fallbackTags =
         }
         {
           fallbackTags.length > 0 && (
-            <span class="fallback-tags">
+            <span class="fallback-tags" hidden={hasRating}>
               {fallbackTags.map((t) => `#${t}`).join('  ')}
             </span>
           )
@@ -114,6 +113,15 @@ const fallbackTags =
     </footer>
   </article>
 </div>
+
+<script>
+  import { ratingsKey, syncSkillCardRatings } from '../utils/ratings';
+  syncSkillCardRatings();
+  window.addEventListener('pageshow', syncSkillCardRatings);
+  window.addEventListener('storage', event => {
+    if (!event.key || event.key === ratingsKey) syncSkillCardRatings();
+  });
+</script>
 
 <style>
   .skill-card {

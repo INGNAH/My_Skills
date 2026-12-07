@@ -110,9 +110,9 @@ pre {
 
 /* 瀑布流（§2 / §5.3：CSS columns，列间距 28px） */
 .masonry-status {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
   font-size: 14px;

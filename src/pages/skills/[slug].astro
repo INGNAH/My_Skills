@@ -54,7 +54,7 @@ const {
   rating,
   tools = [],
   addedAt,
-  installed,
+  installed = false,
 } = skill.data;
 
 const catMeta = getCategoryMeta(category);
@@ -110,28 +110,23 @@ try {
         </div>
 
         {/* 右上：推荐指数圆形手绘印章（轻微 -6° 旋转） */}
-        <div
-          class:list={['rating-seal', { 'is-unrated': !hasRating }]}
-          aria-label={hasRating ? `推荐指数 ${rating} 星` : '暂未评分'}
-        >
-          {
-            hasRating ? (
-              <>
-                <span class="seal-caption">推荐指数</span>
-                <span class="seal-rule" aria-hidden="true" />
-                <span class="seal-score">
-                  <Icon name="star-filled" size={14} class="seal-star-filled" />
-                  <span class="seal-num">{rating}</span>
-                </span>
-              </>
-            ) : (
-              <>
-                <Icon name="star" size={15} class="seal-star-empty" />
-                <span class="seal-rule" aria-hidden="true" />
-                <span class="seal-caption">待评</span>
-              </>
-            )
-          }
+        <div class="rating-widget" data-initial-rating={rating ?? ''}>
+          <div class:list={['rating-seal', { 'is-unrated': !hasRating }]} aria-label={hasRating ? `推荐指数 ${rating} 星` : '暂未评分'}>
+            <span class="seal-caption" data-rated hidden={!hasRating}>推荐指数</span>
+            <span data-unrated hidden={hasRating}><Icon name="star" size={15} /></span>
+            <span class="seal-rule" aria-hidden="true" />
+            <span class="seal-score" data-rated hidden={!hasRating}>
+              <Icon name="star-filled" size={14} class="seal-star-filled" />
+              <span class="seal-num">{rating}</span>
+            </span>
+            <span class="seal-caption" data-unrated hidden={hasRating}>待评</span>
+          </div>
+          <div class="rating-buttons" role="group" aria-label="推荐指数，再次选择可取消评分">
+            {[1,2,3,4,5].map(n => <button type="button" data-score={n} aria-label={`${n} 星`} aria-pressed={rating === n}>
+              <Icon name={n <= (rating ?? 0) ? 'star-filled' : 'star'} size={18} />
+            </button>)}
+          </div>
+          <small role="status" id="detail-rating-status"></small>
         </div>
       </div>
 
@@ -208,7 +203,7 @@ try {
             </div>
           )
         }
-        <DetailEditor {filePath} {slug} install={install ?? ''} body={skill.body ?? ''} />
+        <DetailEditor {installed} {filePath} {slug} install={install ?? ''} body={skill.body ?? ''} />
         <div class="markdown-prose">
           <Content />
         </div>
@@ -226,14 +221,17 @@ try {
             </a>
           </div>
 
-          {
-            typeof installed === 'boolean' && (
-              <div class="ledger-item">
-                <span class="ledger-label">本地状态</span>
-                <span class="ledger-val">{installed ? '已安装' : '未安装'}</span>
-              </div>
-            )
-          }
+          <div class="ledger-item">
+            <span class="ledger-label" id="installed-label">本地状态</span>
+            <div class="installed-control">
+              <button type="button" id="detail-installed-toggle" class="installed-switch" role="switch"
+                aria-labelledby="installed-label" aria-checked={installed}>
+                <span class="switch-track" aria-hidden="true"></span>
+                <span data-installed-label>{installed ? '已安装' : '未安装'}</span>
+              </button>
+              <p id="detail-installed-status" role="status" aria-live="polite"></p>
+            </div>
+          </div>
 
           {
             tags.length > 0 && (
@@ -325,10 +323,12 @@ try {
 
   /* 面包屑 */
   .breadcrumb {
+    font-family: var(--disp);
+    letter-spacing: 0.02em;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    font-size: 14px;
+    font-size: 15px;
     color: var(--sub);
   }
 
@@ -592,6 +592,11 @@ try {
   }
 
   /* P1-3：右上角圆形手绘印章（整体 -6° 倾斜；有评分用 --accent 2px 实线 + 22px 数字） */
+  .rating-widget { display: grid; justify-items: center; gap: 5px; width: 125px; flex: none; }
+  .rating-buttons { display: flex; }
+  .rating-buttons button { display: grid; place-items: center; width: 25px; height: 28px; border: 0; padding: 0; background: transparent; color: var(--ink); cursor: pointer; }
+  .rating-buttons button[data-lit] { background: var(--chip); border-radius: var(--r-hand); }
+  #detail-rating-status { font-size: 13px; color: var(--sub); text-align: center; overflow-wrap: anywhere; }
   .rating-seal {
     width: 72px;
     height: 72px;
@@ -640,16 +645,16 @@ try {
     color: var(--ink);
   }
 
-  .seal-star-filled {
+  :is(.seal-star-filled, .rating-buttons button[data-lit]) {
     color: #d99b26;
   }
 
-  :global(:root[data-theme='dark']) .seal-star-filled {
+  :global(:root[data-theme='dark']) :is(.seal-star-filled, .rating-buttons button[data-lit]) {
     color: var(--accent);
   }
 
   @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme='light'])) .seal-star-filled {
+    :global(:root:not([data-theme='light'])) :is(.seal-star-filled, .rating-buttons button[data-lit]) {
       color: var(--accent);
     }
   }
@@ -825,6 +830,26 @@ try {
     align-items: start;
   }
 
+  .installed-control { min-width: 0; text-align: right; }
+  .installed-switch {
+    display: inline-flex; align-items: center; gap: 8px; padding: 4px 0;
+    border: 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer;
+  }
+  .switch-track {
+    display: flex; align-items: center; width: 40px; height: 23px; padding: 2px;
+    border: 2px solid var(--line); border-radius: 47% 53% 48% 52% / 85% 80% 82% 78%;
+    box-shadow: 2px 2px 0 var(--shadow); background: var(--chip);
+  }
+  .switch-track::before {
+    content: ''; width: 15px; height: 15px; box-sizing: border-box; border: 2px solid var(--line);
+    border-radius: 48% 52% 46% 54%; background: var(--card); transition: transform .15s ease;
+  }
+  .installed-switch[aria-checked="true"] .switch-track { background: var(--accent); }
+  .installed-switch[aria-checked="true"] .switch-track::before { transform: translateX(17px); }
+  @media (prefers-reduced-motion: reduce) { .switch-track::before { transition: none; } }
+  #detail-installed-status { margin: 4px 0 0; color: var(--sub); font-size: 13px; overflow-wrap: anywhere; }
+  #detail-installed-status:empty { margin: 0; }
+
   .ledger-label {
     color: var(--sub);
     font-size: 13px;
@@ -832,8 +857,7 @@ try {
   }
 
   .ledger-val,
-  .ledger-cat-link,
-  .ledger-ext-link {
+  .ledger-cat-link {
     justify-self: end;
     max-width: min(100%, 190px);
     text-align: right;
@@ -858,9 +882,23 @@ try {
     margin-right: 4px;
   }
 
+  .ledger-ext-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    justify-self: end;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .ledger-ext-link > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .inline-ico-right {
-    vertical-align: -2px;
-    margin-left: 3px;
+    flex-shrink: 0;
   }
 
   .tag-chips,
@@ -958,7 +996,20 @@ try {
     }
 
     .hero-top {
-      gap: 12px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "category rating" "title rating" "summary summary";
+      gap: 6px 12px;
+    }
+
+    .hero-main { display: contents; }
+    .hero-cat { grid-area: category; align-self: end; }
+    .hero-title { grid-area: title; }
+    .rating-widget { grid-area: rating; }
+    .hero-summary {
+      grid-area: summary;
+      margin-top: 6px;
+      text-wrap: pretty;
     }
 
     .hero-actions {

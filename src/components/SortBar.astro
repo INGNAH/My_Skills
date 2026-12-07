@@ -1,0 +1,150 @@
+---
+const choices = [
+  { value: 'addedAt', label: '收录时间' },
+  { value: 'pushedAt', label: '最近更新' },
+  { value: 'rating', label: '推荐指数' },
+];
+---
+
+<div class="sort-bar">
+  <span id="sort-label">排序</span>
+  <div class="sort-menu">
+    <button type="button" id="skill-sort" aria-haspopup="listbox" aria-expanded="false"
+      aria-controls="sort-options" aria-labelledby="sort-label sort-value">
+      <span id="sort-value">{choices[0].label}</span>
+      <svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true">
+        <path d="m2 2.5 4.8 5L12 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </button>
+    <ul id="sort-options" role="listbox" aria-labelledby="sort-label" hidden>
+      {choices.map(({ value, label }, i) => (
+        <li role="option" tabindex="-1" data-value={value} aria-selected={i === 0}>{label}</li>
+      ))}
+    </ul>
+  </div>
+</div>
+
+<script>
+  import { syncSkillCardRatings, ratingsKey } from '../utils/ratings';
+  const button = document.querySelector<HTMLButtonElement>('#skill-sort')!;
+  const list = document.querySelector<HTMLElement>('#sort-options')!;
+  const label = document.querySelector<HTMLElement>('#sort-value')!;
+  const options = Array.from(list.querySelectorAll<HTMLElement>('[role="option"]'));
+  const wall = document.querySelector<HTMLElement>('.masonry-wall')!;
+  const cards = Array.from(wall.querySelectorAll<HTMLElement>('[data-skill-item]'));
+  const sortKey = 'skill-handbook:sort';
+  let selected = options[0];
+
+  function rank(card: HTMLElement, key: string) {
+    const value = card.dataset[key];
+    if (!value) return -Infinity;
+    const n = key === 'rating' ? Number(value) : Date.parse(value);
+    return Number.isFinite(n) ? n : -Infinity;
+  }
+
+  function apply(option: HTMLElement) {
+    selected = option;
+    label.textContent = option.textContent;
+    options.forEach(item => item.setAttribute('aria-selected', String(item === selected)));
+    syncSkillCardRatings();
+    const key = option.dataset.value!;
+    wall.append(...cards.slice().sort((a, b) => rank(b, key) - rank(a, key)
+      || rank(b, 'addedAt') - rank(a, 'addedAt')));
+  }
+
+  function refresh() {
+    let saved = '';
+    try { saved = localStorage.getItem(sortKey) || ''; } catch {}
+    const option = options.find(item => item.dataset.value === saved);
+    if (saved && !option) {
+      try { localStorage.setItem(sortKey, options[0].dataset.value!); } catch {}
+    }
+    apply(option || options[0]);
+  }
+
+  function openMenu() {
+    list.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    selected.focus();
+  }
+
+  function closeMenu(restoreFocus = false) {
+    list.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) button.focus();
+  }
+
+  function choose(option: HTMLElement) {
+    apply(option);
+    try { localStorage.setItem(sortKey, option.dataset.value!); } catch {}
+    closeMenu(true);
+  }
+
+  button.addEventListener('click', () => list.hidden ? openMenu() : closeMenu(true));
+  button.addEventListener('keydown', event => {
+    if (['ArrowUp', 'ArrowDown'].includes(event.key)) {
+      event.preventDefault();
+      openMenu();
+    }
+  });
+  options.forEach((option, index) => {
+    option.addEventListener('click', () => choose(option));
+    option.addEventListener('keydown', event => {
+      switch (event.key) {
+        case 'ArrowUp':
+        case 'ArrowDown':
+          options[(index + (event.key === 'ArrowUp' ? -1 : 1) + options.length) % options.length].focus();
+          break;
+        case 'Enter':
+        case ' ':
+          choose(option);
+          break;
+        case 'Escape':
+          closeMenu(true);
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
+    });
+  });
+  const menu = button.parentElement!;
+  menu.addEventListener('focusout', event => {
+    if (!menu.contains(event.relatedTarget as Node | null)) closeMenu();
+  });
+  document.addEventListener('click', event => {
+    if (!menu.contains(event.target as Node)) closeMenu();
+  });
+  refresh();
+  window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
+  window.addEventListener('storage', event => {
+    if (!event.key || [sortKey, ratingsKey].includes(event.key)) refresh();
+  });
+</script>
+
+<style>
+  .sort-bar {
+    margin-inline-start: auto; display: inline-flex; align-items: center; gap: 10px;
+    font: 15px var(--disp); color: var(--sub); white-space: nowrap;
+  }
+  .sort-menu { position: relative; }
+  button {
+    display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px;
+    color: var(--ink); background: var(--card); font: inherit; cursor: pointer;
+    border: 2px solid var(--line); border-radius: var(--r-hand); box-shadow: 2px 3px 0 var(--shadow);
+  }
+  button:hover { background: var(--chip); }
+  button:focus-visible { outline: none; box-shadow: 2px 3px 0 var(--shadow), 0 0 0 2px var(--accent); }
+  button svg { transition: transform .15s ease; }
+  button[aria-expanded="true"] svg { transform: rotate(180deg); }
+  @media (prefers-reduced-motion: reduce) { button svg { transition: none; } }
+  ul {
+    position: absolute; top: calc(100% + 6px); right: 0; min-width: 100%; z-index: 30;
+    padding: 6px; margin: 0; list-style: none; background: var(--card); color: var(--ink);
+    border: 2px solid var(--line); border-radius: var(--r-hand); box-shadow: 3px 4px 0 var(--shadow);
+  }
+  li { font: 14px var(--disp); padding: 8px 12px; border-radius: var(--r-marker); cursor: pointer; }
+  li:hover, li:focus-visible { background: var(--chip); }
+  li:focus-visible { outline: 2px solid var(--line); outline-offset: -2px; }
+  li[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+</style>

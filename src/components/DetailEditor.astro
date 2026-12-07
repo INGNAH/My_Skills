@@ -1,5 +1,6 @@
 ---
 interface Props {
+  installed: boolean;
   filePath: string;
   slug: string;
   install: string;
@@ -53,6 +54,7 @@ const editorData = JSON.stringify(Astro.props).replaceAll('<', '\\u003c');
   import remarkRehype from 'remark-rehype';
   import rehypeStringify from 'rehype-stringify';
   import { visit } from 'unist-util-visit';
+  import { installedKey, readInstalled, ratingsKey, readRatings } from '../utils/ratings';
   import { load } from 'js-yaml';
 
   const TOKEN_KEY = 'skill-handbook:gh-token';
@@ -162,7 +164,7 @@ const editorData = JSON.stringify(Astro.props).replaceAll('<', '\\u003c');
   }
 
   const dataElement = document.querySelector<HTMLScriptElement>('#detail-editor-data')!;
-  const data: { filePath: string; slug: string; install: string; body: string } = JSON.parse(dataElement.textContent!);
+  const data: { installed: boolean; filePath: string; slug: string; install: string; body: string } = JSON.parse(dataElement.textContent!);
   const editor = document.querySelector<HTMLFormElement>('#detail-editor')!;
   const editButton = document.querySelector<HTMLButtonElement>('#detail-edit-btn')!;
   const installInput = document.querySelector<HTMLInputElement>('#edit-install')!;
@@ -287,6 +289,130 @@ const editorData = JSON.stringify(Astro.props).replaceAll('<', '\\u003c');
     }
   });
 
+  let writes = Promise.resolve();
+  function writeFile(token: string, message: string, transform: (original: string) => string) {
+    const pending = writes.then(async () => {
+      const path = data.filePath.split('/').map(encodeURIComponent).join('/');
+      const endpoint = 'https://api.github.com/repos/INGNAH/My_Skills/contents/' + path;
+      const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
+      const response = await fetch(endpoint + '?ref=main', { headers, cache: 'no-store' });
+      if (!response.ok) throw new GitHubError(response.status);
+      const { sha, content, encoding } = await response.json();
+      if (typeof sha !== 'string' || encoding !== 'base64' || typeof content !== 'string') {
+        throw new Error('GitHub 未返回可编辑的 Markdown 文件。');
+      }
+      const original = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+        .decode(Uint8Array.from(atob(content), (character) => character.charCodeAt(0)));
+      const updated = transform(original);
+      if (updated === original) return '';
+      const bytes = new TextEncoder().encode(updated);
+      const encoded = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
+      const saved = await fetch(endpoint, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message,
+          content: encoded,
+          sha,
+          branch: 'main',
+        }),
+      });
+      if (!saved.ok) throw new GitHubError(saved.status);
+      const { commit } = await saved.json();
+      return commit.sha as string;
+    });
+    writes = pending.then(() => {}, () => {});
+    return pending;
+  }
+
+  const widget = document.querySelector<HTMLElement>('.rating-widget')!;
+  const buttons = Array.from(widget.querySelectorAll<HTMLButtonElement>('button[data-score]'));
+  const seal = widget.querySelector('.rating-seal')!;
+  const ratingStatus = widget.querySelector('#detail-rating-status')!;
+  const overrides = readRatings();
+  let selected = Object.hasOwn(overrides, data.slug) ? overrides[data.slug] : Number(widget.dataset.initialRating) || null;
+  const revisions = { installed: 0, rating: 0 };
+  async function saveField(field: keyof typeof revisions, value: number | boolean | null, status: Element) {
+    const version = ++revisions[field];
+    const isInstalled = field === 'installed';
+    const records = isInstalled ? readInstalled() : readRatings();
+    let local = '已保存在本地';
+    try {
+      localStorage.setItem(isInstalled ? installedKey : ratingsKey, JSON.stringify({ ...records, [data.slug]: value }));
+    } catch { local = '浏览器无法保存本地' + (isInstalled ? '安装状态' : '评分'); }
+    const token = readToken();
+    if (!token) {
+      status.textContent = local + '（配置 Token 后可自动同步）';
+      return;
+    }
+    status.textContent = '正在同步到 GitHub…';
+    try {
+      const message = isInstalled ? 'Update installed status for ' : 'Update rating for ';
+      await writeFile(token, message + data.slug, original => {
+        const current = readMarkdown(original);
+        const eol = current.opening.endsWith('\r\n') ? '\r\n' : '\n';
+        const fieldLine = new RegExp(`^(?:${field}|'${field}'|"${field}")[ \t]*:[^\n]*(?:\n|$)`, 'm');
+        const yaml = current.yaml.replace(fieldLine, '') + (value === null ? '' : field + ': ' + value + eol);
+        const { [field]: actual, ...other } = (load(yaml) ?? {}) as Record<string, unknown>;
+        const { [field]: previous, ...expected } = (load(current.yaml) ?? {}) as Record<string, unknown>;
+        if (actual !== (value ?? undefined) || JSON.stringify(other) !== JSON.stringify(expected)) {
+          throw new Error('无法安全更新字段 ' + field);
+        }
+        return current.opening + yaml + current.closing + current.body;
+      });
+      if (version === revisions[field]) status.textContent = '已同步到 GitHub';
+    } catch (error) {
+      if (version === revisions[field]) status.textContent = local + '，GitHub 同步失败：' + (error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  const toggle = document.querySelector<HTMLButtonElement>('#detail-installed-toggle')!;
+  const installedStatus = document.querySelector('#detail-installed-status')!;
+  function showInstalled(value: boolean) {
+    toggle.setAttribute('aria-checked', String(value));
+    toggle.querySelector('[data-installed-label]')!.textContent = value ? '已安装' : '未安装';
+  }
+  function restoreInstalled() {
+    const records = readInstalled();
+    showInstalled(Object.hasOwn(records, data.slug) ? records[data.slug] : data.installed);
+  }
+  restoreInstalled();
+  window.addEventListener('pageshow', restoreInstalled);
+  window.addEventListener('storage', event => {
+    if (!event.key || event.key === installedKey) restoreInstalled();
+  });
+  toggle.addEventListener('click', () => {
+    const value = toggle.getAttribute('aria-checked') !== 'true';
+    showInstalled(value);
+    void saveField('installed', value, installedStatus);
+  });
+
+  function paint(preview = selected) {
+    seal.classList.toggle('is-unrated', selected === null);
+    seal.setAttribute('aria-label', selected ? `推荐指数 ${selected} 星` : '暂未评分');
+    seal.querySelector('.seal-num')!.textContent = String(selected ?? '');
+    seal.querySelectorAll<HTMLElement>('[data-rated]').forEach(el => el.hidden = !selected);
+    seal.querySelectorAll<HTMLElement>('[data-unrated]').forEach(el => el.hidden = !!selected);
+    buttons.forEach((button, index) => {
+      const lit = index < (preview ?? 0);
+      button.toggleAttribute('data-lit', lit);
+      button.querySelector('svg')!.setAttribute('fill', lit ? 'currentColor' : 'none');
+      button.setAttribute('aria-pressed', String(selected === index + 1));
+    });
+  }
+  paint();
+  widget.querySelector('.rating-buttons')!.addEventListener('pointerleave', () => paint());
+  buttons.forEach((button, index) => {
+    const n = index + 1;
+    button.addEventListener('pointerenter', () => paint(n));
+    button.addEventListener('click', async () => {
+      const value = selected === n ? null : n;
+      selected = value;
+      paint();
+      await saveField('rating', value, ratingStatus);
+    });
+  });
+
   editor.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (editor.getAttribute('aria-busy') === 'true') return;
@@ -314,45 +440,22 @@ const editorData = JSON.stringify(Astro.props).replaceAll('<', '\\u003c');
     try {
       body = prepareMarkdown(body);
       const rendered = renderBody(body);
-      const path = data.filePath.split('/').map(encodeURIComponent).join('/');
-      const endpoint = 'https://api.github.com/repos/INGNAH/My_Skills/contents/' + path;
-      const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
-      const response = await fetch(endpoint + '?ref=main', { headers, cache: 'no-store' });
-      if (!response.ok) throw new GitHubError(response.status);
-      const { sha, content, encoding } = await response.json();
-      if (typeof sha !== 'string' || encoding !== 'base64' || typeof content !== 'string') {
-        throw new Error('GitHub 未返回可编辑的 Markdown 文件。');
-      }
-      const original = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
-        .decode(Uint8Array.from(atob(content), (character) => character.charCodeAt(0)));
-      const current = readMarkdown(original);
-      const normalizeBody = (value: string) => value.replaceAll('\r\n', '\n').trim();
-      if (normalizeBody(current.body) !== normalizeBody(data.body) ||
-          current.install.replaceAll('\r\n', '\n') !== data.install.replaceAll('\r\n', '\n')) {
-        throw new GitHubError(409);
-      }
-      const eol = current.opening.endsWith('\r\n') ? '\r\n' : '\n';
-      const yaml = updateInstall(current.yaml, command, eol);
-      const { install = '', ...metadata } = (load(yaml) ?? {}) as { install?: string };
-      if (install !== command || JSON.stringify(metadata) !== JSON.stringify(current.metadata)) {
-        throw new Error('无法安全更新远端安装命令字段。');
-      }
-      const closing = current.closing.endsWith('\n') ? current.closing : current.closing + eol;
-      const updated = current.opening + yaml + closing + eol + body.replaceAll('\n', eol);
-      const bytes = new TextEncoder().encode(updated);
-      const encoded = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
-      const saved = await fetch(endpoint, {
-        method: 'PUT',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: 'Update ' + data.slug + ' via web editor',
-          content: encoded,
-          sha,
-          branch: 'main',
-        }),
+      const commitSha = await writeFile(token, 'Update ' + data.slug + ' via web editor', original => {
+        const current = readMarkdown(original);
+        const normalizeBody = (value: string) => value.replaceAll('\r\n', '\n').trim();
+        if (normalizeBody(current.body) !== normalizeBody(data.body) ||
+            current.install.replaceAll('\r\n', '\n') !== data.install.replaceAll('\r\n', '\n')) {
+          throw new GitHubError(409);
+        }
+        const eol = current.opening.endsWith('\r\n') ? '\r\n' : '\n';
+        const yaml = updateInstall(current.yaml, command, eol);
+        const { install = '', ...metadata } = (load(yaml) ?? {}) as { install?: string };
+        if (install !== command || JSON.stringify(metadata) !== JSON.stringify(current.metadata)) {
+          throw new Error('无法安全更新远端安装命令字段。');
+        }
+        const closing = current.closing.endsWith('\n') ? current.closing : current.closing + eol;
+        return current.opening + yaml + closing + eol + body.replaceAll('\n', eol);
       });
-      if (!saved.ok) throw new GitHubError(saved.status);
-      const { commit } = await saved.json();
       data.body = body;
       data.install = command;
       installCode.textContent = command || PLACEHOLDER;
@@ -361,7 +464,7 @@ const editorData = JSON.stringify(Astro.props).replaceAll('<', '\\u003c');
       copyStamp.hidden = true;
       prose.replaceChildren(rendered);
       setEditing(false);
-      resultStatus.textContent = '已提交到 GitHub（' + commit.sha.slice(0, 7) + '），约 35 秒后自动部署上线';
+      resultStatus.textContent = '已提交到 GitHub（' + (commitSha.slice(0, 7) || '无变更') + '），约 35 秒后自动部署上线';
       resultStatus.focus();
     } catch (error) {
       editStatus.textContent = error instanceof GitHubError ? error.message :
@@ -399,13 +502,20 @@ const editorData = JSON.stringify(Astro.props).replaceAll('<', '\\u003c');
   input,
   #edit-sections :global(textarea) {
     background: var(--chip);
-    border: 1.5px solid var(--line);
+    border: 2px solid var(--line);
     border-radius: var(--r-hand);
     color: var(--ink);
     font: inherit;
     min-width: 0;
     width: 100%;
     padding: 8px 10px;
+  }
+
+  input:focus,
+  #edit-sections :global(textarea:focus) {
+    outline: none;
+    background: var(--card);
+    box-shadow: 0 0 0 2px var(--accent);
   }
 
   input::placeholder {
@@ -434,11 +544,11 @@ const editorData = JSON.stringify(Astro.props).replaceAll('<', '\\u003c');
   }
 
   .editor button {
-    border: 1.5px solid var(--line);
+    border: 2px solid var(--line);
     border-radius: var(--r-hand);
     background: var(--card);
     color: var(--ink);
-    box-shadow: 2px 2px 0 var(--shadow);
+    box-shadow: 2px 3px 0 var(--shadow);
     min-height: 40px;
     padding: 6px 10px;
     font: inherit;
@@ -487,9 +597,9 @@ const editorData = JSON.stringify(Astro.props).replaceAll('<', '\\u003c');
     padding: 20px;
     background: var(--card);
     color: var(--ink);
-    border: 2px solid var(--line);
-    border-radius: var(--r-hand);
-    box-shadow: 4px 5px 0 var(--shadow);
+    border: 3px solid var(--line);
+    border-radius: var(--r-hand-lg);
+    box-shadow: 6px 8px 0 var(--shadow);
   }
 
   dialog::backdrop {

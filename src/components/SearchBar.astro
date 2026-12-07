@@ -7,7 +7,7 @@ import Icon from './Icon.astro';
   <input
     id="skill-search-input"
     type="search"
-    placeholder="搜索技能名称、简介、标签…"
+    placeholder="搜索技能或 #标签…"
     autocomplete="off"
     spellcheck="false"
   />
@@ -23,12 +23,15 @@ import Icon from './Icon.astro';
       if (!input || items.length === 0) return;
 
       function filterCards() {
-        const q = input.value.trim().toLowerCase();
+        const terms = input.value.toLowerCase().split(/\s+/).filter(term => term && term !== '#');
         let visible = 0;
 
         for (const el of items) {
           const hay = (el.getAttribute('data-search-text') || '').toLowerCase();
-          const matched = !q || hay.includes(q);
+          const tags = JSON.parse(el.dataset.tags || '[]');
+          const matched = terms.every(term => term.startsWith('#')
+            ? tags.some(tag => tag.toLowerCase().includes(term.slice(1)))
+            : hay.includes(term));
           el.hidden = !matched;
           if (matched) visible++;
         }

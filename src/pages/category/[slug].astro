@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Sidebar from '../../components/Sidebar.astro';
+import SortBar from '../../components/SortBar.astro';
 import SkillCard from '../../components/SkillCard.astro';
 import { getCategoryMeta } from '../../data/categories';
 import {
@@ -51,6 +52,7 @@ const { category, categories, totalCount, skills } = Astro.props;
         <span class="masonry-count">
           共 <span data-visible-count>{skills.length}</span> 项
         </span>
+        <SortBar />
       </div>
 
       <div class="masonry-wall">
