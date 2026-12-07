@@ -5,11 +5,11 @@ category: 网站
 summary: 浏览多视角人台姿态和无人衣装，为服装设计与人物绘制选参考。
 link: https://github.com/HRuiCcc/RuiC-PoseAtlas
 source: github
-installed: false
 addedAt: 2026-12-04
 tags:
   - 网站
 install: "https://hruiccc.github.io/RuiC-PoseAtlas/ 在线网站"
+installed: true
 ---
 
 ## 适用场景与用法
