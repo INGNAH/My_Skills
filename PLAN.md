@@ -10,7 +10,7 @@
 | 阶段 | 内容 |
 |---|---|
 | **MVP（本次）** | 首页：左侧分类栏 + 右侧瀑布流卡片 + 搜索；详情页：每个 skill 一页；19 条数据从 Notion 导出迁入；浅色 / 黑板深色主题；部署到 GitHub Pages |
-| **V1.1** | 标签筛选；收藏（localStorage），收藏已完成（详情页） |
+| **V1.1** | 标签筛选；收藏（localStorage），详情页收藏按钮已在 R11 移除 |
 | **以后** | 独立域名、Decap CMS 在线编辑、分享给别人 |
 
 不做：账号体系、后端数据库、评分系统（skillhey 的「质量评分」改为自己的「推荐指数 ★1–5」）。
@@ -182,6 +182,7 @@ flowchart LR
 | **R7** | **Neon 或 Astra** | 落实 REVIEW-2，收尾 | 完工 |
 | **R8** | **agy + Codex** | 收录弹窗、队列脚本、详情页改版（收藏 + GitHub 信息） | `CollectModal.astro`、`collect-queue.mjs`、`repos.ts` |
 | **R9** | **Claude** | **美术评审 #3**（弹窗与详情页截图） | `REVIEW-3.md` |
+| **R11** | **Codex + WorkBuddy** | 详情页在线编辑：移除收藏、安装命令框常驻、手绘 Token 弹窗直连 GitHub 提交 | `DetailEditor.astro`、`review/r11/` 截图 |
 
 **交接规则（省 Opus 额度的关键）**
 - 每轮结束，执行者在 `HANDOFF.md` 末尾追加：做了什么、改了哪些文件、遗留问题、下一位该注意什么（≤15 行）

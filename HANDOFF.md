@@ -74,3 +74,10 @@
 - 构建：`npm ci` 与 `npm ci --prefix scripts` 恢复与 lock 一致；`npm run build` 27 页、零警告，`pbakaus-impeccable.md` 仍为 `draft: true`。
 - 交接 R9 Claude：请看 `review/r8/` 的 12 张截图（`modal-*` 4 张、`detail-impeccable-*` 4 张、`detail-github-*` 4 张），按 PLAN §5.8 写 `REVIEW-3.md`，重点看弹窗手绘感、安装区与 Stars 排版。
 
+## R11 · Codex / WorkBuddy（详情页在线编辑与安装命令改版）
+- 详情页移除收藏按钮及 localStorage 逻辑；安装命令框改为常驻，有 `install` 显示命令并复制，无则显示「暂无安装命令，待编辑」且复制按钮禁用。
+- 新增 `src/components/DetailEditor.astro`：首次点「编辑」弹出手绘风 Fine-grained Token 弹窗（存本机 `skill-handbook:gh-token`，可更换/清除），编辑态仅改安装命令 + 4 个正文板块，直连 GitHub REST API 提交 `INGNAH/My_Skills` 的 `main` 并即时更新 DOM。
+- 改动文件：`src/pages/skills/[slug].astro`、`src/components/DetailEditor.astro`（新）、`src/components/Icon.astro`；截图 `review/r11/*.png` 4 张。
+- 验证：`npm run build` 27 页零警告；`git status` 仅上述改动与 `review/r11/`，`pbakaus-impeccable.md` 仍为 `draft: true`。
+- 本轮未提交、未推送，待用户确认后再提交推送。
+

@@ -1,6 +1,7 @@
 ---
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import DetailEditor from '../../components/DetailEditor.astro';
 import Icon from '../../components/Icon.astro';
 import Tape from '../../components/Tape.astro';
 import Stamp from '../../components/Stamp.astro';
@@ -38,6 +39,10 @@ interface Props {
 const { skill, related } = Astro.props;
 const slug = getSkillSlug(skill);
 const { Content } = await render(skill);
+const filePath = skill.filePath?.replaceAll('\\', '/').replace(/^\.\//, '');
+if (!filePath?.startsWith('src/content/skills/') || !filePath.endsWith('.md')) {
+  throw new Error('无法定位条目的仓库路径：' + slug);
+}
 const {
   name,
   category,
@@ -141,38 +146,26 @@ try {
           <Icon name="arrow-up-right" size={17} />
         </a>
 
-        <button
-          type="button"
-          class="fav-btn"
-          id="favorite-skill-btn"
-          data-slug={slug}
-          aria-pressed="false"
-        >
-          <Icon name="bookmark" size={16} class="fav-ico fav-ico-outline" />
-          <Icon name="bookmark-filled" size={16} class="fav-ico fav-ico-filled" />
-          <span class="fav-label">收藏</span>
+        <div class="install-box">
+          <code class:list={['install-code', { 'is-placeholder': !installCmd }]} id="skill-install-cmd">{installCmd || '暂无安装命令，待编辑'}</code>
+          <button
+            type="button"
+            class="install-copy-btn"
+            id="copy-install-btn"
+            disabled={!installCmd}
+            aria-label="复制安装命令"
+            title="复制安装命令"
+          >
+            <Icon name="copy" size={16} />
+          </button>
+          <span class="install-stamp-wrap" id="install-copied-stamp" role="status" hidden>
+            <Stamp tone="done">已复制 ✓</Stamp>
+          </span>
+        </div>
+        <button type="button" class="edit-btn" id="detail-edit-btn" aria-controls="detail-editor" aria-expanded="false">
+          <Icon name="edit" size={16} />
+          <span>编辑</span>
         </button>
-
-        {
-          installCmd && (
-            <div class="install-box">
-              <code class="install-code" id="skill-install-cmd">{installCmd}</code>
-              <button
-                type="button"
-                class="install-copy-btn"
-                id="copy-install-btn"
-                data-install={installCmd}
-                aria-label="复制安装命令"
-                title="复制安装命令"
-              >
-                <Icon name="copy" size={16} />
-              </button>
-              <span class="install-stamp-wrap" id="install-copied-stamp" hidden>
-                <Stamp tone="done">已复制 ✓</Stamp>
-              </span>
-            </div>
-          )
-        }
       </div>
 
       {
@@ -215,6 +208,7 @@ try {
             </div>
           )
         }
+        <DetailEditor {filePath} {slug} install={install ?? ''} body={skill.body ?? ''} />
         <div class="markdown-prose">
           <Content />
         </div>
@@ -320,76 +314,6 @@ try {
     }
   </main>
 </Base>
-
-<script is:inline>
-  (() => {
-    const copyBtn = document.getElementById('copy-install-btn');
-    const stamp = document.getElementById('install-copied-stamp');
-    if (copyBtn) {
-      let timer = null;
-      copyBtn.addEventListener('click', async () => {
-        const cmd = copyBtn.getAttribute('data-install') || '';
-        if (!cmd) return;
-        try {
-          await navigator.clipboard.writeText(cmd);
-          if (stamp) {
-            stamp.hidden = false;
-            clearTimeout(timer);
-            timer = setTimeout(() => {
-              stamp.hidden = true;
-            }, 2000);
-          }
-        } catch {}
-      });
-    }
-
-    const favBtn = document.getElementById('favorite-skill-btn');
-    if (favBtn) {
-      const STORAGE_KEY = 'skill-handbook:favorites';
-      const slug = favBtn.getAttribute('data-slug') || '';
-      const labelEl = favBtn.querySelector('.fav-label');
-
-      const readFavorites = () => {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          const parsed = raw ? JSON.parse(raw) : [];
-          return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : [];
-        } catch {
-          return [];
-        }
-      };
-
-      const writeFavorites = (list) => {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-        } catch {}
-      };
-
-      const syncState = (isFav) => {
-        favBtn.setAttribute('aria-pressed', isFav ? 'true' : 'false');
-        if (labelEl) labelEl.textContent = isFav ? '已收藏' : '收藏';
-      };
-
-      syncState(Boolean(slug) && readFavorites().includes(slug));
-
-      favBtn.addEventListener('click', () => {
-        if (!slug) return;
-        const list = readFavorites();
-        const idx = list.indexOf(slug);
-        let nextFav;
-        if (idx >= 0) {
-          list.splice(idx, 1);
-          nextFav = false;
-        } else {
-          list.push(slug);
-          nextFav = true;
-        }
-        writeFavorites(list);
-        syncState(nextFav);
-      });
-    }
-  })();
-</script>
 
 <style>
   .detail-page {
@@ -522,7 +446,7 @@ try {
     transform: translateY(-2px);
   }
 
-  .fav-btn {
+  .edit-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -541,37 +465,9 @@ try {
     transition: transform 0.12s ease, background-color 0.12s ease;
   }
 
-  .fav-btn:hover {
+  .edit-btn:hover {
     transform: translateY(-2px);
     background: var(--chip);
-  }
-
-  .fav-btn[aria-pressed='true'] {
-    background: var(--chip);
-    border-color: var(--line);
-  }
-
-  .fav-btn :global(.fav-ico-filled) {
-    display: none;
-    color: #c88719;
-  }
-
-  .fav-btn[aria-pressed='true'] :global(.fav-ico-outline) {
-    display: none;
-  }
-
-  .fav-btn[aria-pressed='true'] :global(.fav-ico-filled) {
-    display: inline-block;
-  }
-
-  :global(:root[data-theme='dark']) .fav-btn :global(.fav-ico-filled) {
-    color: var(--accent);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme='light'])) .fav-btn :global(.fav-ico-filled) {
-      color: var(--accent);
-    }
   }
 
   .install-box {
@@ -602,6 +498,10 @@ try {
     color: var(--ink);
   }
 
+  .install-code.is-placeholder {
+    color: var(--sub);
+  }
+
   .install-code::-webkit-scrollbar {
     display: none;
   }
@@ -624,7 +524,12 @@ try {
     transition: background-color 0.12s ease, color 0.12s ease;
   }
 
-  .install-copy-btn:hover {
+  .install-copy-btn:disabled {
+    color: var(--sub);
+    cursor: default;
+  }
+
+  .install-copy-btn:not(:disabled):hover {
     background: var(--accent);
     color: var(--accent-ink);
   }
@@ -675,12 +580,13 @@ try {
 
   @media (prefers-reduced-motion: reduce) {
     .primary-marker-btn,
-    .fav-btn {
+    .edit-btn,
+    .install-copy-btn {
       transition: none;
     }
 
     .primary-marker-btn:hover,
-    .fav-btn:hover {
+    .edit-btn:hover {
       transform: none;
     }
   }
@@ -1064,12 +970,13 @@ try {
       padding: 0 12px;
     }
 
-    .fav-btn {
+    .edit-btn {
       flex: 0 0 auto;
       padding: 0 12px;
     }
 
     .install-box {
+      order: 1;
       flex: 1 0 100%;
       width: 100%;
       max-width: none;

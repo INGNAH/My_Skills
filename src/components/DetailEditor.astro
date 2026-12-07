@@ -1,0 +1,510 @@
+---
+interface Props {
+  filePath: string;
+  slug: string;
+  install: string;
+  body: string;
+}
+
+const editorData = JSON.stringify(Astro.props).replaceAll('<', '\\u003c');
+---
+
+<script type="application/json" id="detail-editor-data" set:html={editorData} />
+
+<form id="detail-editor" class="editor" hidden>
+  <label class="field">
+    <span>安装命令</span>
+    <input id="edit-install" class="command-input" type="text" spellcheck="false"
+      placeholder="输入安装命令，留空则显示「暂无安装命令，待编辑」" />
+  </label>
+  <div id="edit-sections" class="editor"></div>
+  <div class="editor-actions">
+    <button type="submit" class="editor-primary">保存到 GitHub</button>
+    <button type="button" id="cancel-detail-edit">取消</button>
+    <button type="button" id="change-detail-token">更换 Token</button>
+  </div>
+  <p id="detail-edit-status" class="editor-status" role="status"></p>
+</form>
+<p id="detail-save-result" class="editor-status" role="status" tabindex="-1"></p>
+
+<dialog id="detail-token-dialog" aria-labelledby="detail-token-title">
+  <form id="detail-token-form" class="editor">
+    <h2 id="detail-token-title">GitHub Fine-grained Token</h2>
+    <label for="detail-token-input">粘贴 Token</label>
+    <div class="token-input-row">
+      <input id="detail-token-input" type="password" required autofocus autocomplete="off" spellcheck="false"
+        aria-describedby="detail-token-help" />
+      <button type="button" id="toggle-detail-token" aria-controls="detail-token-input">显示</button>
+    </div>
+    <p id="detail-token-help">仅需勾选 INGNAH/My_Skills 仓库的 Contents (Read and write) 权限，Token 仅存本机浏览器。</p>
+    <div class="editor-actions">
+      <button type="submit" class="editor-primary">保存并开始编辑</button>
+      <button type="button" id="cancel-detail-token">取消</button>
+      <button type="button" id="clear-detail-token" hidden>清除 Token</button>
+    </div>
+    <p id="detail-token-status" class="editor-status" role="status"></p>
+  </form>
+</dialog>
+
+<script>
+  import { unified } from 'unified';
+  import remarkParse from 'remark-parse';
+  import remarkGfm from 'remark-gfm';
+  import remarkRehype from 'remark-rehype';
+  import rehypeStringify from 'rehype-stringify';
+  import { visit } from 'unist-util-visit';
+  import { load } from 'js-yaml';
+
+  const TOKEN_KEY = 'skill-handbook:gh-token';
+  const DEFAULT_HEADINGS = ['适用场景与用法', '示例提示词', '注意事项', '收录原文'];
+  const PLACEHOLDER = '暂无安装命令，待编辑';
+  const markdown = unified().use(remarkParse).use(remarkGfm);
+  const renderer = markdown().use(remarkRehype).use(rehypeStringify);
+
+  function splitBody(body: string) {
+    const headings = markdown.parse(body).children.flatMap((node) => {
+      if (node.type !== 'heading' || node.depth !== 2 || !node.position) return [];
+      const { start, end } = node.position;
+      const heading = body.slice(start.offset, end.offset);
+      return /^##[ \t]+/.test(heading) ? [{ heading, start: start.offset!, end: end.offset! }] : [];
+    });
+    if (!headings.length) {
+      return {
+        preamble: '',
+        sections: DEFAULT_HEADINGS.map((title, index) => ({
+          heading: '## ' + title,
+          content: index === 0 ? body.trim() : '',
+        })),
+      };
+    }
+    return {
+      preamble: body.slice(0, headings[0].start).trim(),
+      sections: headings.map(({ heading, end }, index) => ({
+        heading,
+        content: body.slice(end, headings[index + 1]?.start).trim(),
+      })),
+    };
+  }
+
+  function prepareMarkdown(body: string) {
+    const html: { start: number; end: number }[] = [];
+    visit(markdown.parse(body), 'html', (node) => {
+      if (node.position) html.push({ start: node.position.start.offset!, end: node.position.end.offset! });
+    });
+    // Astro 会在部署时渲染原始 HTML。把输入中的 HTML 保存为可见文本。
+    for (const { start, end } of html.reverse()) {
+      const escaped = body.slice(start, end).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      body = body.slice(0, start) + escaped + body.slice(end);
+    }
+    visit(markdown.parse(body), (node) => {
+      if (!('url' in node)) return;
+      const scheme = node.url.replace(/[\u0000-\u0020]/g, '').match(/^[a-z][a-z0-9+.-]*:/i)?.[0];
+      if (scheme && !/^(https?|mailto|tel):$/i.test(scheme)) {
+        throw new Error('正文中的链接须使用网页、邮件、电话或相对地址。');
+      }
+    });
+    return body;
+  }
+
+  function renderBody(body: string) {
+    const template = document.createElement('template');
+    template.innerHTML = String(renderer.processSync(body));
+    for (const paragraph of template.content.querySelectorAll('p')) {
+      const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+      const lines = [];
+      while (walker.nextNode()) {
+        const node = walker.currentNode as Text;
+        if (node.data.includes('\n') && !node.parentElement?.closest('code')) lines.push(node);
+      }
+      for (const node of lines) {
+        node.replaceWith(...node.data.split('\n').flatMap((line, index) =>
+          index ? [document.createElement('br'), line] : [line]));
+      }
+    }
+    return template.content;
+  }
+
+  function readMarkdown(file: string) {
+    const match = /^(\uFEFF?---[ \t]*\r?\n)([\s\S]*?)(^(?:---|\.\.\.)[ \t]*(?:\r?\n|$))/m.exec(file);
+    if (!match || match.index !== 0) throw new Error('远端文件缺少有效的 YAML frontmatter。');
+    const [header, opening, yaml, closing] = match;
+    const { install = '', ...metadata } = (load(yaml) ?? {}) as { install?: string };
+    return { opening, yaml, closing, body: file.slice(header.length), install, metadata };
+  }
+
+  function updateInstall(yaml: string, value: string, eol: string) {
+    const lines = yaml.split(/(?<=\n)/);
+    const start = lines.findIndex((line) => /^(?:install|"install"|'install')[ \t]*:/.test(line));
+    // JSON 的双引号字符串语法可直接作为 YAML 字符串使用。
+    const field = value ? 'install: ' + JSON.stringify(value) + eol : '';
+    if (start === -1) return yaml + field;
+    let end = start + 1;
+    while (end < lines.length) {
+      let next = end;
+      while (next < lines.length && /^\s*$/.test(lines[next])) next++;
+      if (!/^[ \t]+\S/.test(lines[next] ?? '')) break;
+      end = next + 1;
+    }
+    lines.splice(start, end - start, field);
+    return lines.join('');
+  }
+
+  class GitHubError extends Error {
+    constructor(readonly status: number) {
+      super(
+        status === 401 || status === 403 ? 'Token 无效或权限不足，请更换 Token。' :
+        status === 409 ? '远端文件有更新冲突，请刷新后重试。' :
+        status === 404 ? '找不到仓库文件，请核对 Token 的仓库访问权限。' :
+        status === 422 ? 'GitHub 拒绝了提交，请检查仓库写入权限和分支规则。' :
+        'GitHub 请求失败（HTTP ' + status + '），请稍后重试。'
+      );
+    }
+  }
+
+  const dataElement = document.querySelector<HTMLScriptElement>('#detail-editor-data')!;
+  const data: { filePath: string; slug: string; install: string; body: string } = JSON.parse(dataElement.textContent!);
+  const editor = document.querySelector<HTMLFormElement>('#detail-editor')!;
+  const editButton = document.querySelector<HTMLButtonElement>('#detail-edit-btn')!;
+  const installInput = document.querySelector<HTMLInputElement>('#edit-install')!;
+  const sectionsElement = document.querySelector<HTMLDivElement>('#edit-sections')!;
+  const editStatus = document.querySelector('#detail-edit-status')!;
+  const resultStatus = document.querySelector<HTMLParagraphElement>('#detail-save-result')!;
+  const prose = document.querySelector<HTMLDivElement>('.markdown-prose')!;
+  const installCode = document.querySelector<HTMLElement>('#skill-install-cmd')!;
+  const copyButton = document.querySelector<HTMLButtonElement>('#copy-install-btn')!;
+  const copyStamp = document.querySelector<HTMLElement>('#install-copied-stamp')!;
+  const dialog = document.querySelector<HTMLDialogElement>('#detail-token-dialog')!;
+  const tokenForm = document.querySelector<HTMLFormElement>('#detail-token-form')!;
+  const tokenInput = document.querySelector<HTMLInputElement>('#detail-token-input')!;
+  const tokenStatus = document.querySelector('#detail-token-status')!;
+  const toggleToken = document.querySelector<HTMLButtonElement>('#toggle-detail-token')!;
+  const clearToken = document.querySelector<HTMLButtonElement>('#clear-detail-token')!;
+  let copyTimer: number | undefined;
+
+  function readToken() {
+    try {
+      return localStorage.getItem(TOKEN_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  function showTokenDialog() {
+    tokenInput.value = '';
+    tokenInput.type = 'password';
+    toggleToken.textContent = '显示';
+    tokenStatus.textContent = '';
+    clearToken.hidden = !readToken();
+    dialog.showModal();
+  }
+
+  function setEditing(active: boolean) {
+    editor.hidden = !active;
+    prose.hidden = active;
+    editButton.disabled = active;
+    editButton.setAttribute('aria-expanded', String(active));
+  }
+
+  function startEditing() {
+    if (!editor.hidden) return;
+    resultStatus.textContent = '';
+    editStatus.textContent = '';
+    installInput.value = data.install;
+    const { sections } = splitBody(data.body);
+    sectionsElement.replaceChildren(...sections.map(({ heading, content }) => {
+      const field = document.createElement('label');
+      const title = document.createElement('span');
+      const textarea = document.createElement('textarea');
+      title.textContent = heading.replace(/^##[ \t]+/, '').replace(/[ \t]+#+[ \t]*$/, '');
+      textarea.value = content;
+      textarea.rows = 4;
+      field.className = 'field';
+      field.append(title, textarea);
+      return field;
+    }));
+    setEditing(true);
+    installInput.focus();
+  }
+
+  editButton.addEventListener('click', () => readToken() ? startEditing() : showTokenDialog());
+  document.querySelector('#change-detail-token')!.addEventListener('click', showTokenDialog);
+  document.querySelector('#cancel-detail-token')!.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => { tokenInput.value = ''; });
+
+  toggleToken.addEventListener('click', () => {
+    const showing = tokenInput.type === 'password';
+    tokenInput.type = showing ? 'text' : 'password';
+    toggleToken.textContent = showing ? '隐藏' : '显示';
+    tokenInput.focus();
+  });
+
+  clearToken.addEventListener('click', () => {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+      clearToken.hidden = true;
+      tokenInput.value = '';
+      tokenStatus.textContent = '已清除 Token。';
+      tokenInput.focus();
+    } catch {
+      tokenStatus.textContent = '浏览器禁止访问本地存储。';
+    }
+  });
+
+  tokenForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const token = tokenInput.value.trim();
+    if (!token || /\s/.test(token)) {
+      tokenStatus.textContent = '请输入有效的 GitHub Token。';
+      tokenInput.focus();
+      return;
+    }
+    try {
+      localStorage.setItem(TOKEN_KEY, token);
+    } catch {
+      tokenStatus.textContent = '浏览器禁止访问本地存储，无法保存 Token。';
+      return;
+    }
+    dialog.close();
+    editStatus.textContent = '';
+    startEditing();
+  });
+
+  document.querySelector('#cancel-detail-edit')!.addEventListener('click', () => {
+    setEditing(false);
+    editButton.focus();
+  });
+
+  copyButton.addEventListener('click', async () => {
+    if (copyButton.disabled) return;
+    try {
+      await navigator.clipboard.writeText(data.install.trim());
+      copyStamp.hidden = false;
+      window.clearTimeout(copyTimer);
+      copyTimer = window.setTimeout(() => { copyStamp.hidden = true; }, 2000);
+    } catch {
+      resultStatus.textContent = '无法访问剪贴板，请手动复制安装命令。';
+      resultStatus.hidden = false;
+    }
+  });
+
+  editor.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (editor.getAttribute('aria-busy') === 'true') return;
+    const controls = editor.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLTextAreaElement>(
+      'button, input, textarea'
+    );
+    const token = readToken();
+    if (!token) {
+      showTokenDialog();
+      return;
+    }
+
+    const command = installInput.value.trim();
+    const { preamble, sections } = splitBody(data.body);
+    const textareas = sectionsElement.querySelectorAll('textarea');
+    let body = [preamble, ...sections.map(({ heading }, index) =>
+      [heading, textareas[index].value.trim()].filter(Boolean).join('\n\n')
+    )].filter(Boolean).join('\n\n') + '\n';
+
+    for (const control of controls) control.disabled = true;
+    editor.setAttribute('aria-busy', 'true');
+    editStatus.textContent = '正在保存到 GitHub…';
+    let focusToken = false;
+
+    try {
+      body = prepareMarkdown(body);
+      const rendered = renderBody(body);
+      const path = data.filePath.split('/').map(encodeURIComponent).join('/');
+      const endpoint = 'https://api.github.com/repos/INGNAH/My_Skills/contents/' + path;
+      const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
+      const response = await fetch(endpoint + '?ref=main', { headers, cache: 'no-store' });
+      if (!response.ok) throw new GitHubError(response.status);
+      const { sha, content, encoding } = await response.json();
+      if (typeof sha !== 'string' || encoding !== 'base64' || typeof content !== 'string') {
+        throw new Error('GitHub 未返回可编辑的 Markdown 文件。');
+      }
+      const original = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+        .decode(Uint8Array.from(atob(content), (character) => character.charCodeAt(0)));
+      const current = readMarkdown(original);
+      const normalizeBody = (value: string) => value.replaceAll('\r\n', '\n').trim();
+      if (normalizeBody(current.body) !== normalizeBody(data.body) ||
+          current.install.replaceAll('\r\n', '\n') !== data.install.replaceAll('\r\n', '\n')) {
+        throw new GitHubError(409);
+      }
+      const eol = current.opening.endsWith('\r\n') ? '\r\n' : '\n';
+      const yaml = updateInstall(current.yaml, command, eol);
+      const { install = '', ...metadata } = (load(yaml) ?? {}) as { install?: string };
+      if (install !== command || JSON.stringify(metadata) !== JSON.stringify(current.metadata)) {
+        throw new Error('无法安全更新远端安装命令字段。');
+      }
+      const closing = current.closing.endsWith('\n') ? current.closing : current.closing + eol;
+      const updated = current.opening + yaml + closing + eol + body.replaceAll('\n', eol);
+      const bytes = new TextEncoder().encode(updated);
+      const encoded = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
+      const saved = await fetch(endpoint, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: 'Update ' + data.slug + ' via web editor',
+          content: encoded,
+          sha,
+          branch: 'main',
+        }),
+      });
+      if (!saved.ok) throw new GitHubError(saved.status);
+      const { commit } = await saved.json();
+      data.body = body;
+      data.install = command;
+      installCode.textContent = command || PLACEHOLDER;
+      installCode.classList.toggle('is-placeholder', !command);
+      copyButton.disabled = !command;
+      copyStamp.hidden = true;
+      prose.replaceChildren(rendered);
+      setEditing(false);
+      resultStatus.textContent = '已提交到 GitHub（' + commit.sha.slice(0, 7) + '），约 35 秒后自动部署上线';
+      resultStatus.focus();
+    } catch (error) {
+      editStatus.textContent = error instanceof GitHubError ? error.message :
+        error instanceof TypeError ? '无法读取远端文件或连接 GitHub，请检查网络后重试。' :
+        error instanceof Error && /[\u4e00-\u9fff]/.test(error.message) ? error.message :
+        '读取或更新 Markdown 失败，请重试。';
+      focusToken = error instanceof GitHubError && [401, 403].includes(error.status);
+    } finally {
+      for (const control of controls) control.disabled = false;
+      editor.removeAttribute('aria-busy');
+      if (focusToken) document.querySelector<HTMLButtonElement>('#change-detail-token')!.focus();
+    }
+  });
+</script>
+
+<style>
+  .editor {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  .field,
+  #edit-sections :global(.field) {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    font-size: 14px;
+  }
+
+  input,
+  #edit-sections :global(textarea) {
+    background: var(--chip);
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-hand);
+    color: var(--ink);
+    font: inherit;
+    min-width: 0;
+    width: 100%;
+    padding: 8px 10px;
+  }
+
+  input::placeholder {
+    opacity: 1;
+    color: var(--sub);
+  }
+
+  .command-input {
+    font: 14px ui-monospace, monospace;
+  }
+
+  #edit-sections :global(textarea) {
+    resize: vertical;
+    line-height: 1.55;
+  }
+
+  .editor-actions,
+  .token-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .editor-actions {
+    flex-wrap: wrap;
+  }
+
+  .editor button {
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-hand);
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: 2px 2px 0 var(--shadow);
+    min-height: 40px;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: 14px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .editor button:hover:not(:disabled) {
+    background: var(--chip);
+  }
+
+  .editor button.editor-primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .editor button.editor-primary:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+
+  .editor button:disabled {
+    cursor: default;
+    color: var(--sub);
+    background: var(--chip);
+  }
+
+  .editor-status {
+    margin: 0;
+    font-size: 14px;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  .editor-status:empty {
+    display: none;
+  }
+
+  #detail-save-result {
+    margin-bottom: 14px;
+  }
+
+  dialog {
+    width: min(calc(100% - 32px), 440px);
+    max-height: calc(100% - 32px);
+    padding: 20px;
+    background: var(--card);
+    color: var(--ink);
+    border: 2px solid var(--line);
+    border-radius: var(--r-hand);
+    box-shadow: 4px 5px 0 var(--shadow);
+  }
+
+  dialog::backdrop {
+    background: rgba(26, 22, 17, 0.55);
+  }
+
+  dialog h2 {
+    margin: 0;
+    font: 400 22px var(--disp);
+  }
+
+  #detail-token-help {
+    margin: 0;
+    color: var(--sub);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+</style>
