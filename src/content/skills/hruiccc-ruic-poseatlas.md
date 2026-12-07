@@ -1,5 +1,5 @@
 ---
-name: POSE姿势女装衣服合集
+name: POSE 姿势女装衣服合集
 slug: hruiccc-ruic-poseatlas
 category: 网站
 summary: 浏览多视角人台姿态和无人衣装，为服装设计与人物绘制选参考。

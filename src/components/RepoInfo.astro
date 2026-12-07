@@ -1,19 +1,134 @@
 ---
-import fs from 'node:fs';
+import Icon from './Icon.astro';
+import { getRepoMeta } from '../utils/repos';
+
 interface Props { slug: string }
-const file = '.cache/repos.json';
-const repos = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
-const repo = repos[Astro.props.slug];
+const repo = getRepoMeta(Astro.props.slug);
+
+const licenseText =
+  repo?.license && repo.license !== 'NOASSERTION' ? repo.license : '未标明';
+const createdDate = repo?.createdAt ? repo.createdAt.slice(0, 10) : '';
+const pushedDate = repo?.pushedAt ? repo.pushedAt.slice(0, 10) : '';
 ---
-{repo?.owner && (
-  <section aria-label="GitHub 项目信息">
-    <h2>项目信息</h2>
-    <a href={`https://github.com/${repo.owner}/${repo.name}`}>{repo.owner}/{repo.name}</a>
-    <p>星标 {repo.stars} · 分叉 {repo.forks} · 许可 {repo.license ?? '未标明'}</p>
-    <p>创建 {repo.createdAt?.slice(0,10)} · 最近推送 {repo.pushedAt?.slice(0,10)}</p>
-  </section>
-)}
+
+{
+  repo?.owner && (
+    <div class="repo-ledger" aria-label="GitHub 仓库同步信息">
+      <div class="ledger-row">
+        <span class="ledger-k">GitHub</span>
+        <a
+          href={`https://github.com/${repo.owner}/${repo.name}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="ledger-v repo-link"
+          title={`${repo.owner}/${repo.name}`}
+        >
+          <span class="repo-gh-fallback">
+            <Icon name="github" size={15} class="gh-ico" />
+          </span>
+          {repo.avatar && (
+            <img
+              src={repo.avatar}
+              alt=""
+              width="18"
+              height="18"
+              class="repo-avatar"
+              hidden
+              onload="this.hidden=false;if(this.previousElementSibling)this.previousElementSibling.hidden=true;"
+              onerror="this.remove();"
+            />
+          )}
+          <span>{repo.owner}/{repo.name}</span>
+        </a>
+      </div>
+
+      <div class="ledger-row">
+        <span class="ledger-k">开源许可</span>
+        <span class="ledger-v">{licenseText}</span>
+      </div>
+
+      {pushedDate && (
+        <div class="ledger-row">
+          <span class="ledger-k">最近推送</span>
+          <time class="ledger-v num" datetime={pushedDate}>{pushedDate}</time>
+        </div>
+      )}
+
+      {createdDate && (
+        <div class="ledger-row">
+          <span class="ledger-k">创建日期</span>
+          <time class="ledger-v num" datetime={createdDate}>{createdDate}</time>
+        </div>
+      )}
+    </div>
+  )
+}
+
 <style>
-  section { color: var(--ink); font-size: 14px; }
-  a { color: inherit; overflow-wrap: anywhere; text-decoration: underline; }
+  .repo-ledger {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ledger-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: baseline;
+    padding: 8px 0;
+    border-top: 1px dashed var(--dash);
+    font-size: 14px;
+    color: var(--ink);
+  }
+
+  .ledger-k {
+    color: var(--sub);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .ledger-v {
+    justify-self: end;
+    max-width: min(100%, 190px);
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .repo-link {
+    border-bottom: 1.5px dashed var(--dash);
+  }
+
+  .repo-link:hover {
+    color: var(--ink);
+    border-bottom-color: var(--line);
+  }
+
+  .repo-gh-fallback {
+    display: inline;
+  }
+
+  .gh-ico {
+    vertical-align: -2.5px;
+    margin-right: 4px;
+    color: var(--sub);
+  }
+
+  .repo-avatar {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid var(--line);
+    vertical-align: -3.5px;
+    margin-right: 5px;
+  }
+
+  .num {
+    font-family: var(--num);
+    font-size: 16px;
+    line-height: 1;
+    letter-spacing: 0.03em;
+    color: var(--sub);
+  }
 </style>

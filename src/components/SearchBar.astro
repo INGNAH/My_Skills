@@ -15,32 +15,42 @@ import Icon from './Icon.astro';
 
 <script is:inline>
   (() => {
-    const input = document.getElementById('skill-search-input');
-    const items = Array.from(document.querySelectorAll('[data-skill-item]'));
-    const countEl = document.querySelector('[data-visible-count]');
-    const emptyEl = document.querySelector('[data-empty-search]');
-    if (!input || items.length === 0) return;
+    function initSearch() {
+      const input = document.getElementById('skill-search-input');
+      const items = Array.from(document.querySelectorAll('[data-skill-item]'));
+      const countEl = document.querySelector('[data-visible-count]');
+      const emptyEl = document.querySelector('[data-empty-search]');
+      if (!input || items.length === 0) return;
 
-    function filterCards() {
-      const q = input.value.trim().toLowerCase();
-      let visible = 0;
+      function filterCards() {
+        const q = input.value.trim().toLowerCase();
+        let visible = 0;
 
-      for (const el of items) {
-        const hay = (el.getAttribute('data-search-text') || '').toLowerCase();
-        const matched = !q || hay.includes(q);
-        el.hidden = !matched;
-        if (matched) visible++;
+        for (const el of items) {
+          const hay = (el.getAttribute('data-search-text') || '').toLowerCase();
+          const matched = !q || hay.includes(q);
+          el.hidden = !matched;
+          if (matched) visible++;
+        }
+
+        if (countEl) {
+          countEl.textContent = String(visible);
+        }
+        if (emptyEl) {
+          emptyEl.hidden = visible > 0;
+        }
       }
 
-      if (countEl) {
-        countEl.textContent = String(visible);
-      }
-      if (emptyEl) {
-        emptyEl.hidden = visible > 0;
-      }
+      input.addEventListener('input', filterCards);
+      input.addEventListener('search', filterCards);
+      if (input.value) filterCards();
     }
 
-    input.addEventListener('input', filterCards);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initSearch, { once: true });
+    } else {
+      initSearch();
+    }
   })();
 </script>
 

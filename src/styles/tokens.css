@@ -13,6 +13,8 @@
   --accent: #f4c95d;
   --accent-ink: #3a3026;
   --tape-opacity: 0.82;
+  --dash: color-mix(in srgb, var(--line) 42%, transparent);
+  --rule: #ece8df;
 
   /* 分类马卡龙色（卡片顶部胶带 & 侧栏小色点），按分类循环取 */
   --m1: #f5d6e6;
@@ -34,7 +36,7 @@
   /* 8 值不规则手绘圆角 */
   --r-hand: 6px 14px 7px 12px / 12px 7px 14px 6px;
   --r-hand-lg: 8px 18px 9px 16px / 16px 9px 18px 8px;
-  --r-marker: 11px 5px 13px 6px / 6px 12px 5px 11px;
+  --r-marker: 4px 16px 6px 14px / 12px 6px 14px 5px;
 }
 
 /* 跟随系统深色（未手动锁定时） */
@@ -44,13 +46,21 @@
     --dot: #2c3a34;
     --ink: #eeeadb;
     --sub: #b9bfb2;
-    --line: #d9d6c3;
+    --line: #8f998f;
+    --dash: rgba(143, 153, 143, 0.55);
+    --rule: rgba(217, 214, 195, 0.10);
     --card: #26332e;
     --chip: #2d3b35;
     --shadow: rgba(0, 0, 0, 0.4);
     --accent: #e8c35a;
     --accent-ink: #231e17;
-    --tape-opacity: 0.45;
+    --m1: #e7b7cd;
+    --m2: #c2aee8;
+    --m3: #9fd5d1;
+    --m4: #b2d29d;
+    --m5: #ebc78c;
+    --m6: #a8c3e8;
+    --tape-opacity: 0.85;
     --done: #2f7344;
     --done-ink: #e8ffee;
   }
@@ -62,13 +72,21 @@
   --dot: #2c3a34;
   --ink: #eeeadb;
   --sub: #b9bfb2;
-  --line: #d9d6c3;
+  --line: #8f998f;
+  --dash: rgba(143, 153, 143, 0.55);
+  --rule: rgba(217, 214, 195, 0.10);
   --card: #26332e;
   --chip: #2d3b35;
   --shadow: rgba(0, 0, 0, 0.4);
   --accent: #e8c35a;
   --accent-ink: #231e17;
-  --tape-opacity: 0.45;
+  --m1: #e7b7cd;
+  --m2: #c2aee8;
+  --m3: #9fd5d1;
+  --m4: #b2d29d;
+  --m5: #ebc78c;
+  --m6: #a8c3e8;
+  --tape-opacity: 0.85;
   --done: #2f7344;
   --done-ink: #e8ffee;
 }

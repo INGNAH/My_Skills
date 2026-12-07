@@ -1,0 +1,603 @@
+---
+import { getCollection } from 'astro:content';
+import Icon from './Icon.astro';
+import Tape from './Tape.astro';
+import Stamp from './Stamp.astro';
+import { SITE_CONFIG } from '../data/site';
+
+const allSkills = await getCollection('skills');
+const existingLinks = allSkills
+  .map((s) => s.data.link?.trim())
+  .filter((link): link is string => Boolean(link));
+const existingLinksJson = JSON.stringify(existingLinks).replace(/</g, '\\u003c');
+---
+
+{
+  SITE_CONFIG.showAddSkillButton && (
+    <dialog
+      class="collect-dialog"
+      id="collect-modal"
+      aria-labelledby="collect-modal-title"
+    >
+      <div class="collect-dialog-card">
+        <Tape colorVar="--m5" class="collect-tape" />
+
+        <header class="collect-header">
+          <div class="collect-title-group">
+            <h2 class="collect-title" id="collect-modal-title">待收录清单</h2>
+            <span class="collect-count-pill" id="collect-modal-count">0 条</span>
+          </div>
+          <button
+            type="button"
+            class="collect-close-btn"
+            id="collect-close-btn"
+            aria-label="关闭弹窗"
+          >
+            ×
+          </button>
+        </header>
+
+        <div class="collect-body">
+          <form class="collect-form" id="collect-form" novalidate>
+            <div class="collect-field-row">
+              <div class="collect-field">
+                <label class="collect-label" for="collect-name">
+                  仓库名称 <span class="collect-req" aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="collect-name"
+                  name="name"
+                  type="text"
+                  class="collect-input"
+                  placeholder="例如：Impeccable"
+                  autocomplete="off"
+                  required
+                />
+              </div>
+
+              <div class="collect-field">
+                <label class="collect-label" for="collect-link">
+                  仓库链接 <span class="collect-req" aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="collect-link"
+                  name="link"
+                  type="url"
+                  class="collect-input"
+                  placeholder="https://github.com/owner/repo"
+                  autocomplete="off"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="collect-field">
+              <div class="collect-label-row">
+                <label class="collect-label" for="collect-summary">
+                  仓库简介 <span class="collect-opt">（可选，≤200 字）</span>
+                </label>
+                <span class="collect-char-count" id="collect-summary-count">0/200</span>
+              </div>
+              <textarea
+                id="collect-summary"
+                name="summary"
+                class="collect-textarea"
+                rows="2"
+                maxlength="200"
+                placeholder="简单记一下用途、亮点或想重点记录的内容…"
+              ></textarea>
+            </div>
+
+            <div class="collect-form-footer">
+              <p class="collect-error" id="collect-error" role="alert" hidden></p>
+              <button type="submit" class="collect-add-btn">
+                <Icon name="plus" size={15} />
+                <span>加入清单</span>
+              </button>
+            </div>
+          </form>
+
+          <section class="collect-queue-section" aria-label="已加入的待收录条目">
+            <div class="collect-queue-head">
+              <h3 class="collect-queue-title">已暂存列表</h3>
+              <div class="collect-clear-wrap" id="collect-clear-wrap" hidden>
+                <button type="button" class="collect-clear-btn" id="collect-clear-btn">
+                  清空
+                </button>
+                <div class="collect-clear-confirm" id="collect-clear-confirm" hidden>
+                  <span class="collect-clear-tip">确认清空？</span>
+                  <button type="button" class="collect-clear-yes" id="collect-clear-yes">
+                    确认
+                  </button>
+                  <button type="button" class="collect-clear-no" id="collect-clear-no">
+                    取消
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="collect-empty" id="collect-empty">
+              清单还是空的，贴上第一个想收录的仓库吧。
+            </div>
+            <ul class="collect-list" id="collect-list" hidden></ul>
+          </section>
+        </div>
+
+        <footer class="collect-footer">
+          <div class="collect-export-row">
+            <div class="collect-export-btns">
+              <button
+                type="button"
+                class="collect-primary-btn"
+                id="collect-copy-btn"
+                disabled
+              >
+                <Icon name="copy" size={15} />
+                <span>复制收录指令</span>
+              </button>
+              <button
+                type="button"
+                class="collect-secondary-btn"
+                id="collect-download-btn"
+                disabled
+              >
+                <span>下载 collect-queue.json</span>
+              </button>
+            </div>
+            <span class="collect-stamp-wrap" id="collect-copied-stamp" hidden>
+              <Stamp tone="done">已复制 ✓</Stamp>
+            </span>
+          </div>
+          <p class="collect-hint">
+            放到仓库根目录后，让 agy/Codex 执行「处理收录队列」。
+          </p>
+        </footer>
+      </div>
+
+      <script
+        type="application/json"
+        id="collect-existing-links"
+        set:html={existingLinksJson}
+      />
+    </dialog>
+  )
+}
+
+<script is:inline>
+  (() => {
+    const STORAGE_KEY = 'skill-handbook:collect-queue';
+    const MAX_SUMMARY = 200;
+
+    function normalizeUrl(raw) {
+      try {
+        const u = new URL(String(raw || '').trim());
+        const host = u.hostname.toLowerCase();
+        const path = u.pathname.replace(/\/+$/, '');
+        return `${u.protocol.toLowerCase()}//${host}${path}${u.search}`;
+      } catch {
+        return String(raw || '').trim().toLowerCase().replace(/\/+$/, '');
+      }
+    }
+
+    function isValidHttpUrl(raw) {
+      try {
+        const u = new URL(raw);
+        return u.protocol === 'http:' || u.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    }
+
+    function formatToday() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function loadQueue() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        const list = Array.isArray(parsed)
+          ? parsed
+          : Array.isArray(parsed?.items)
+            ? parsed.items
+            : [];
+        return list
+          .filter((it) => it && typeof it.name === 'string' && typeof it.link === 'string')
+          .map((it) => ({
+            name: it.name.trim(),
+            link: it.link.trim(),
+            summary: typeof it.summary === 'string' ? it.summary.trim() : '',
+            addedAt: typeof it.addedAt === 'string' && it.addedAt ? it.addedAt : formatToday(),
+          }));
+      } catch {
+        return [];
+      }
+    }
+
+    function saveQueue(items) {
+      const payload = { version: 1, items };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch {}
+    }
+
+    function buildCopyText(items) {
+      const header = '请按 AGENTS.md 收录以下链接（简介作为补充资料）：';
+      const lines = items.map((item) => {
+        const cleanSummary = (item.summary || '').replace(/\r?\n+/g, ' ').trim();
+        return `- ${item.name} | ${item.link} | ${cleanSummary}`;
+      });
+      return [header, ...lines].join('\n');
+    }
+
+    async function copyToClipboard(text) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch {}
+      }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+
+    function initCollectModal() {
+      const dialog = document.getElementById('collect-modal');
+      if (!dialog) return;
+
+      const existingScript = document.getElementById('collect-existing-links');
+      let existingSet = new Set();
+      if (existingScript) {
+        try {
+          const arr = JSON.parse(existingScript.textContent || '[]');
+          if (Array.isArray(arr)) {
+            existingSet = new Set(arr.map(normalizeUrl));
+          }
+        } catch {}
+      }
+
+      const closeBtn = document.getElementById('collect-close-btn');
+      const form = document.getElementById('collect-form');
+      const nameInput = document.getElementById('collect-name');
+      const linkInput = document.getElementById('collect-link');
+      const summaryInput = document.getElementById('collect-summary');
+      const summaryCount = document.getElementById('collect-summary-count');
+      const errorEl = document.getElementById('collect-error');
+      const countPill = document.getElementById('collect-modal-count');
+      const emptyEl = document.getElementById('collect-empty');
+      const listEl = document.getElementById('collect-list');
+      const clearWrap = document.getElementById('collect-clear-wrap');
+      const clearBtn = document.getElementById('collect-clear-btn');
+      const clearConfirm = document.getElementById('collect-clear-confirm');
+      const clearYes = document.getElementById('collect-clear-yes');
+      const clearNo = document.getElementById('collect-clear-no');
+      const copyBtn = document.getElementById('collect-copy-btn');
+      const downloadBtn = document.getElementById('collect-download-btn');
+      const stampWrap = document.getElementById('collect-copied-stamp');
+
+      let items = loadQueue();
+      let stampTimer = null;
+      let lastTrigger = null;
+
+      function syncBadges() {
+        const badges = document.querySelectorAll('[data-collect-badge]');
+        for (const badge of badges) {
+          badge.textContent = String(items.length);
+          badge.hidden = items.length === 0;
+        }
+      }
+
+      function setError(msg) {
+        if (!errorEl) return;
+        if (msg) {
+          errorEl.textContent = msg;
+          errorEl.hidden = false;
+        } else {
+          errorEl.textContent = '';
+          errorEl.hidden = true;
+        }
+      }
+
+      function resetClearConfirm() {
+        if (clearBtn) clearBtn.hidden = false;
+        if (clearConfirm) clearConfirm.hidden = true;
+      }
+
+      function render() {
+        syncBadges();
+        if (countPill) {
+          countPill.textContent = `${items.length} 条`;
+        }
+
+        const hasItems = items.length > 0;
+        if (emptyEl) emptyEl.hidden = hasItems;
+        if (listEl) listEl.hidden = !hasItems;
+        if (clearWrap) clearWrap.hidden = !hasItems;
+        if (copyBtn) copyBtn.disabled = !hasItems;
+        if (downloadBtn) downloadBtn.disabled = !hasItems;
+
+        if (!hasItems) {
+          resetClearConfirm();
+        }
+
+        if (!listEl) return;
+        listEl.textContent = '';
+
+        items.forEach((item, index) => {
+          const li = document.createElement('li');
+          li.className = 'collect-item';
+
+          const main = document.createElement('div');
+          main.className = 'collect-item-main';
+
+          const top = document.createElement('div');
+          top.className = 'collect-item-top';
+
+          const nameEl = document.createElement('span');
+          nameEl.className = 'collect-item-name';
+          nameEl.textContent = item.name;
+          top.appendChild(nameEl);
+
+          if (item.addedAt) {
+            const dateEl = document.createElement('span');
+            dateEl.className = 'collect-item-date';
+            dateEl.textContent = item.addedAt;
+            top.appendChild(dateEl);
+          }
+
+          main.appendChild(top);
+
+          const linkEl = document.createElement('a');
+          linkEl.className = 'collect-item-link';
+          if (isValidHttpUrl(item.link)) {
+            linkEl.href = item.link;
+            linkEl.target = '_blank';
+            linkEl.rel = 'noopener noreferrer';
+          }
+          linkEl.textContent = item.link;
+          main.appendChild(linkEl);
+
+          if (item.summary) {
+            const summaryEl = document.createElement('p');
+            summaryEl.className = 'collect-item-summary';
+            summaryEl.textContent = item.summary;
+            main.appendChild(summaryEl);
+          }
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'collect-item-del';
+          delBtn.setAttribute('aria-label', `删除 ${item.name}`);
+          delBtn.textContent = '删除';
+          delBtn.addEventListener('click', () => {
+            items.splice(index, 1);
+            saveQueue(items);
+            render();
+          });
+
+          li.appendChild(main);
+          li.appendChild(delBtn);
+          listEl.appendChild(li);
+        });
+      }
+
+      function updateSummaryCount() {
+        if (!summaryInput || !summaryCount) return;
+        const len = summaryInput.value.length;
+        summaryCount.textContent = `${len}/${MAX_SUMMARY}`;
+      }
+
+      function openModal(trigger) {
+        lastTrigger = trigger || null;
+        items = loadQueue();
+        setError('');
+        resetClearConfirm();
+        if (stampWrap) stampWrap.hidden = true;
+        render();
+        if (!dialog.open) {
+          dialog.showModal();
+        }
+        if (nameInput) nameInput.focus();
+      }
+
+      function closeModal() {
+        if (dialog.open) {
+          dialog.close();
+        }
+      }
+
+      document.addEventListener('click', (e) => {
+        const trigger = e.target instanceof Element
+          ? e.target.closest('[data-open-collect-modal]')
+          : null;
+        if (trigger) {
+          e.preventDefault();
+          openModal(trigger);
+        }
+      });
+
+      if (closeBtn) {
+        closeBtn.addEventListener('click', closeModal);
+      }
+
+      dialog.addEventListener('click', (e) => {
+        if (e.target === dialog) {
+          closeModal();
+        }
+      });
+
+      dialog.addEventListener('close', () => {
+        resetClearConfirm();
+        setError('');
+        if (lastTrigger && typeof lastTrigger.focus === 'function') {
+          lastTrigger.focus();
+        }
+      });
+
+      if (summaryInput) {
+        summaryInput.addEventListener('input', () => {
+          updateSummaryCount();
+          if (errorEl && !errorEl.hidden) setError('');
+        });
+        updateSummaryCount();
+      }
+
+      if (nameInput) {
+        nameInput.addEventListener('input', () => {
+          if (errorEl && !errorEl.hidden) setError('');
+        });
+      }
+
+      if (linkInput) {
+        linkInput.addEventListener('input', () => {
+          if (errorEl && !errorEl.hidden) setError('');
+        });
+      }
+
+      if (form) {
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = (nameInput?.value || '').trim();
+          const link = (linkInput?.value || '').trim();
+          const summary = (summaryInput?.value || '').trim();
+
+          if (!name) {
+            setError('请填写仓库名称。');
+            nameInput?.focus();
+            return;
+          }
+
+          if (!link || !isValidHttpUrl(link)) {
+            setError('请填写以 http:// 或 https:// 开头的有效链接。');
+            linkInput?.focus();
+            return;
+          }
+
+          if (summary.length > MAX_SUMMARY) {
+            setError(`仓库简介不能超过 ${MAX_SUMMARY} 字。`);
+            summaryInput?.focus();
+            return;
+          }
+
+          const norm = normalizeUrl(link);
+          if (existingSet.has(norm)) {
+            setError('该链接已在手账中收录过啦，无需重复添加。');
+            linkInput?.focus();
+            return;
+          }
+
+          if (items.some((it) => normalizeUrl(it.link) === norm)) {
+            setError('该链接已在待收录清单中。');
+            linkInput?.focus();
+            return;
+          }
+
+          items.push({
+            name,
+            link,
+            summary,
+            addedAt: formatToday(),
+          });
+          saveQueue(items);
+          setError('');
+          form.reset();
+          updateSummaryCount();
+          render();
+          nameInput?.focus();
+        });
+      }
+
+      if (clearBtn && clearConfirm && clearYes && clearNo) {
+        clearBtn.addEventListener('click', () => {
+          clearBtn.hidden = true;
+          clearConfirm.hidden = false;
+        });
+
+        clearNo.addEventListener('click', () => {
+          resetClearConfirm();
+        });
+
+        clearYes.addEventListener('click', () => {
+          items = [];
+          saveQueue(items);
+          resetClearConfirm();
+          render();
+        });
+      }
+
+      if (copyBtn) {
+        copyBtn.addEventListener('click', async () => {
+          if (items.length === 0) return;
+          const text = buildCopyText(items);
+          const ok = await copyToClipboard(text);
+          if (ok && stampWrap) {
+            stampWrap.hidden = false;
+            clearTimeout(stampTimer);
+            stampTimer = setTimeout(() => {
+              stampWrap.hidden = true;
+            }, 2200);
+          }
+        });
+      }
+
+      if (downloadBtn) {
+        downloadBtn.addEventListener('click', () => {
+          if (items.length === 0) return;
+          const payload = {
+            version: 1,
+            items: items.map((it) => ({
+              name: it.name,
+              link: it.link,
+              summary: it.summary || '',
+              addedAt: it.addedAt,
+            })),
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], {
+            type: 'application/json;charset=utf-8',
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'collect-queue.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+      }
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEY) {
+          items = loadQueue();
+          render();
+        }
+      });
+
+      render();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initCollectModal, { once: true });
+    } else {
+      initCollectModal();
+    }
+  })();
+</script>

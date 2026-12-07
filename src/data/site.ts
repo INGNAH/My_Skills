@@ -3,7 +3,7 @@ export const SITE_CONFIG = {
   subtitle: 'AI 技能便利贴收藏夹',
   description: '米白点阵纸上的个人 AI Skill 手账收藏夹',
   repoUrl: 'https://github.com/INGNAH/My_Skills',
-  /** 分享给他人预览时可设为 false 隐藏侧栏底部「＋ 新增 Skill」按钮 */
+  /** 分享给他人预览时可设为 false 隐藏「＋ 新增 Skill / 待收录清单」入口 */
   showAddSkillButton: true,
 } as const;
 

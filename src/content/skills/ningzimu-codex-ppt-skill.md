@@ -1,5 +1,5 @@
 ---
-name: 趣味Codex PPT
+name: 趣味 Codex PPT
 slug: ningzimu-codex-ppt-skill
 category: 文档类
 summary: 用 Codex 把材料组织成风格统一的图像式演示稿。

@@ -2,6 +2,7 @@ dist/
 .astro/
 node_modules/
 .cache/
+/collect-queue.json
 .env
 .env.*
 npm-debug.log*

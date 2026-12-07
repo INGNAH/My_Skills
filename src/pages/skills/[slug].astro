@@ -1,124 +1,1100 @@
 ---
-/**
- * R1 极简占位详情页（A4：仅展示面包屑、名称、summary、外链按钮与直出 Markdown，R4 按 §5.6 重做）
- */
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Icon from '../../components/Icon.astro';
+import Tape from '../../components/Tape.astro';
+import Stamp from '../../components/Stamp.astro';
+import RepoInfo from '../../components/RepoInfo.astro';
+import SkillCard from '../../components/SkillCard.astro';
 import { getCategoryMeta } from '../../data/categories';
-import { pageUrl } from '../../data/site';
+import { pageUrl, withBase } from '../../data/site';
 import { getPublishedSkills, getSkillSlug, type SkillEntry } from '../../utils/skills';
+import { formatCnDate, formatRepoCount, getRepoMeta, isGitHubUrl } from '../../utils/repos';
 
 export async function getStaticPaths() {
-  const skills = await getPublishedSkills();
-  return skills.map((skill) => ({
-    params: { slug: getSkillSlug(skill) },
-    props: { skill },
-  }));
+  const allSkills = await getPublishedSkills();
+  return allSkills.map((skill) => {
+    const currentSlug = getSkillSlug(skill);
+    const related = allSkills
+      .filter(
+        (s) =>
+          s.data.category.trim() === skill.data.category.trim() &&
+          getSkillSlug(s) !== currentSlug
+      )
+      .slice(0, 3);
+
+    return {
+      params: { slug: currentSlug },
+      props: { skill, related },
+    };
+  });
 }
 
 interface Props {
   skill: SkillEntry;
+  related: SkillEntry[];
 }
 
-const { skill } = Astro.props;
+const { skill, related } = Astro.props;
+const slug = getSkillSlug(skill);
 const { Content } = await render(skill);
-const catMeta = getCategoryMeta(skill.data.category);
+const {
+  name,
+  category,
+  summary,
+  link,
+  tags = [],
+  install,
+  cover,
+  rating,
+  tools = [],
+  addedAt,
+  installed,
+} = skill.data;
+
+const catMeta = getCategoryMeta(category);
+const hasRating = typeof rating === 'number' && rating > 0;
+const installCmd = install?.trim() || '';
+const primaryLinkLabel = isGitHubUrl(link) ? '查看 GitHub 项目' : '打开链接';
+const repo = getRepoMeta(slug);
+const hasRepoStats = Boolean(
+  repo && (typeof repo.stars === 'number' || typeof repo.forks === 'number' || repo.pushedAt)
+);
+const starsText = hasRepoStats ? formatRepoCount(repo?.stars) : '';
+const forksText = hasRepoStats ? formatRepoCount(repo?.forks) : '';
+const pushedIso = repo?.pushedAt ? repo.pushedAt.slice(0, 10) : '';
+const pushedCn = formatCnDate(repo?.pushedAt);
+
+const toolIconMap: Record<string, string> = {
+  claude: 'tool-claude',
+  codex: 'tool-codex',
+  agy: 'tool-agy',
+};
+
+let displayHost = link;
+try {
+  const u = new URL(link);
+  displayHost = u.hostname.replace(/^www\./, '') + (u.pathname !== '/' ? u.pathname : '');
+} catch {}
 ---
 
-<Base title={skill.data.name} description={skill.data.summary} showSearch={false}>
-  <main class="detail-placeholder">
-    <nav class="breadcrumb" aria-label="面包屑">
+<Base title={name} description={summary} showSearch={false}>
+  <main class="detail-page">
+    {/* §5.6 面包屑：全部技能 › 分类 › 名称（手绘箭头 Icon） */}
+    <nav class="breadcrumb" aria-label="面包屑导航">
       <a href={pageUrl('/')}>全部技能</a>
-      <span aria-hidden="true">›</span>
-      <a href={pageUrl(`/category/${catMeta.slug}`)}>{skill.data.category}</a>
-      <span aria-hidden="true">›</span>
-      <span>{skill.data.name}</span>
+      <Icon name="chevron-right" size={12} class="crumb-sep" />
+      <a href={pageUrl(`/category/${catMeta.slug}`)}>{category}</a>
+      <Icon name="chevron-right" size={12} class="crumb-sep" />
+      <span class="crumb-current" aria-current="page">{name}</span>
     </nav>
 
-    <header class="detail-head">
-      <h1>{skill.data.name}</h1>
-      <p class="detail-summary">{skill.data.summary}</p>
-      <a
-        href={skill.data.link}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="open-ext-btn"
-      >
-        <span>打开链接</span>
-        <Icon name="arrow-up-right" size={16} />
-      </a>
-    </header>
+    {/* 顶部主信息便利贴：上方标题/简介 + 右上圆形印章，下方全宽按钮行与数据行 */}
+    <section class="hero-card">
+      <Tape colorVar={catMeta.colorVar} class="hero-tape" />
 
-    <article class="detail-body">
-      <Content />
-    </article>
+      <div class="hero-top">
+        <div class="hero-main">
+          <div class="hero-cat">
+            <Icon name={catMeta.icon} size={16} />
+            <span>{category}</span>
+          </div>
+
+          <h1 class="hero-title">{name}</h1>
+          <p class="hero-summary">{summary}</p>
+        </div>
+
+        {/* 右上：推荐指数圆形手绘印章（轻微 -6° 旋转） */}
+        <div
+          class:list={['rating-seal', { 'is-unrated': !hasRating }]}
+          aria-label={hasRating ? `推荐指数 ${rating} 星` : '暂未评分'}
+        >
+          {
+            hasRating ? (
+              <>
+                <span class="seal-caption">推荐指数</span>
+                <span class="seal-rule" aria-hidden="true" />
+                <span class="seal-score">
+                  <Icon name="star-filled" size={14} class="seal-star-filled" />
+                  <span class="seal-num">{rating}</span>
+                </span>
+              </>
+            ) : (
+              <>
+                <Icon name="star" size={15} class="seal-star-empty" />
+                <span class="seal-rule" aria-hidden="true" />
+                <span class="seal-caption">待评</span>
+              </>
+            )
+          }
+        </div>
+      </div>
+
+      <div class="hero-actions">
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="primary-marker-btn"
+        >
+          <span>{primaryLinkLabel}</span>
+          <Icon name="arrow-up-right" size={17} />
+        </a>
+
+        <button
+          type="button"
+          class="fav-btn"
+          id="favorite-skill-btn"
+          data-slug={slug}
+          aria-pressed="false"
+        >
+          <Icon name="bookmark" size={16} class="fav-ico fav-ico-outline" />
+          <Icon name="bookmark-filled" size={16} class="fav-ico fav-ico-filled" />
+          <span class="fav-label">收藏</span>
+        </button>
+
+        {
+          installCmd && (
+            <div class="install-box">
+              <code class="install-code" id="skill-install-cmd">{installCmd}</code>
+              <button
+                type="button"
+                class="install-copy-btn"
+                id="copy-install-btn"
+                data-install={installCmd}
+                aria-label="复制安装命令"
+                title="复制安装命令"
+              >
+                <Icon name="copy" size={16} />
+              </button>
+              <span class="install-stamp-wrap" id="install-copied-stamp" hidden>
+                <Stamp tone="done">已复制 ✓</Stamp>
+              </span>
+            </div>
+          )
+        }
+      </div>
+
+      {
+        hasRepoStats && (
+          <div class="hero-stats" aria-label="仓库数据">
+            <span class="stat-item">
+              <Icon name="star" size={15} class="stat-ico" />
+              <span class="stat-num">{starsText}</span>
+              <span>Stars</span>
+            </span>
+            <span class="stat-sep" aria-hidden="true">·</span>
+            <span class="stat-item">
+              <Icon name="fork" size={15} class="stat-ico" />
+              <span class="stat-num">{forksText}</span>
+              <span>Forks</span>
+            </span>
+            {pushedCn && (
+              <>
+                <span class="stat-sep" aria-hidden="true">·</span>
+                <span class="stat-item">
+                  <Icon name="commit" size={15} class="stat-ico" />
+                  <span>
+                    仓库最近推送 <time datetime={pushedIso}>{pushedCn}</time>
+                  </span>
+                </span>
+              </>
+            )}
+          </div>
+        )
+      }
+    </section>
+
+    {/* 主体双栏：左笔记本横线纸正文 + 右侧虚线手账表格 */}
+    <div class="detail-columns">
+      <article class="notebook-sheet" aria-label="详细介绍">
+        {
+          cover && (
+            <div class="detail-polaroid">
+              <img src={withBase(cover)} alt={name} loading="lazy" />
+            </div>
+          )
+        }
+        <div class="markdown-prose">
+          <Content />
+        </div>
+      </article>
+
+      <aside class="info-ledger" aria-label="项目信息">
+        <h2 class="ledger-title">项目信息</h2>
+
+        <div class="ledger-list">
+          <div class="ledger-item">
+            <span class="ledger-label">分类</span>
+            <a href={pageUrl(`/category/${catMeta.slug}`)} class="ledger-cat-link">
+              <Icon name={catMeta.icon} size={15} class="inline-ico" />
+              <span>{category}</span>
+            </a>
+          </div>
+
+          {
+            typeof installed === 'boolean' && (
+              <div class="ledger-item">
+                <span class="ledger-label">本地状态</span>
+                <span class="ledger-val">{installed ? '已安装' : '未安装'}</span>
+              </div>
+            )
+          }
+
+          {
+            tags.length > 0 && (
+              <div class="ledger-item is-tags">
+                <span class="ledger-label">标签</span>
+                <div class="tag-chips">
+                  {tags.map((tag) => (
+                    <span class="tag-chip">#{tag}</span>
+                  ))}
+                </div>
+              </div>
+            )
+          }
+
+          {
+            tools.length > 0 && (
+              <div class="ledger-item is-tools">
+                <span class="ledger-label">适用工具</span>
+                <div class="tool-list">
+                  {tools.map((t) => {
+                    const key = t.toLowerCase();
+                    return (
+                      <span class="tool-pill">
+                        <Icon name={toolIconMap[key] || 'cat-tools'} size={14} />
+                        <span>{t}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )
+          }
+
+          <div class="ledger-item">
+            <span class="ledger-label">收录时间</span>
+            <time class="ledger-val num" datetime={addedAt}>{addedAt}</time>
+          </div>
+
+          <div class="ledger-item">
+            <span class="ledger-label">来源链接</span>
+            <a
+              href={link}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="ledger-ext-link"
+              title={link}
+            >
+              <span>{displayHost}</span>
+              <Icon name="arrow-up-right" size={14} class="inline-ico-right" />
+            </a>
+          </div>
+        </div>
+
+        {/* GitHub 同步元数据（无记录时自动留空） */}
+        <RepoInfo slug={slug} />
+      </aside>
+    </div>
+
+    {/* 底部：同分类的其他 skill（最多 3 张小卡片） */}
+    {
+      related.length > 0 && (
+        <section class="related-section" aria-label="同分类的其他技能">
+          <div class="related-head">
+            <h2 class="related-title">同分类的其他 Skill</h2>
+            <a href={pageUrl(`/category/${catMeta.slug}`)} class="related-more">
+              <span>查看全部「{category}」</span>
+              <Icon name="arrow-up-right" size={15} />
+            </a>
+          </div>
+
+          <div class="related-grid">
+            {related.map((item) => (
+              <SkillCard skill={item} />
+            ))}
+          </div>
+        </section>
+      )
+    }
   </main>
 </Base>
 
+<script is:inline>
+  (() => {
+    const copyBtn = document.getElementById('copy-install-btn');
+    const stamp = document.getElementById('install-copied-stamp');
+    if (copyBtn) {
+      let timer = null;
+      copyBtn.addEventListener('click', async () => {
+        const cmd = copyBtn.getAttribute('data-install') || '';
+        if (!cmd) return;
+        try {
+          await navigator.clipboard.writeText(cmd);
+          if (stamp) {
+            stamp.hidden = false;
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+              stamp.hidden = true;
+            }, 2000);
+          }
+        } catch {}
+      });
+    }
+
+    const favBtn = document.getElementById('favorite-skill-btn');
+    if (favBtn) {
+      const STORAGE_KEY = 'skill-handbook:favorites';
+      const slug = favBtn.getAttribute('data-slug') || '';
+      const labelEl = favBtn.querySelector('.fav-label');
+
+      const readFavorites = () => {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : [];
+        } catch {
+          return [];
+        }
+      };
+
+      const writeFavorites = (list) => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        } catch {}
+      };
+
+      const syncState = (isFav) => {
+        favBtn.setAttribute('aria-pressed', isFav ? 'true' : 'false');
+        if (labelEl) labelEl.textContent = isFav ? '已收藏' : '收藏';
+      };
+
+      syncState(Boolean(slug) && readFavorites().includes(slug));
+
+      favBtn.addEventListener('click', () => {
+        if (!slug) return;
+        const list = readFavorites();
+        const idx = list.indexOf(slug);
+        let nextFav;
+        if (idx >= 0) {
+          list.splice(idx, 1);
+          nextFav = false;
+        } else {
+          list.push(slug);
+          nextFav = true;
+        }
+        writeFavorites(list);
+        syncState(nextFav);
+      });
+    }
+  })();
+</script>
+
 <style>
-  .detail-placeholder {
-    max-width: 780px;
-    margin: 20px auto 0;
+  .detail-page {
+    padding-top: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
   }
 
+  /* 面包屑 */
   .breadcrumb {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
     font-size: 14px;
     color: var(--sub);
-    margin-bottom: 16px;
+  }
+
+  .breadcrumb a {
+    border-bottom: 1px dashed transparent;
   }
 
   .breadcrumb a:hover {
     color: var(--ink);
-    text-decoration: underline;
+    border-bottom-color: var(--line);
   }
 
-  .detail-head {
+  .crumb-sep {
+    margin: 0 6px;
+    color: var(--sub);
+    flex-shrink: 0;
+  }
+
+  .crumb-current {
+    color: var(--ink);
+    word-break: break-word;
+  }
+
+  /* 顶部主卡 */
+  .hero-card {
+    position: relative;
     background: var(--card);
     border: 2px solid var(--line);
-    border-radius: var(--r-hand);
-    padding: 18px 20px;
-    margin-bottom: 18px;
+    border-radius: var(--r-hand-lg);
+    box-shadow: 4px 5px 0 var(--shadow);
+    padding: 26px 28px 24px;
+    display: flex;
+    flex-direction: column;
   }
 
-  .detail-head h1 {
-    margin: 0 0 8px;
-    font-family: var(--disp);
-    font-size: 26px;
-    font-weight: 400;
+  .hero-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
   }
 
-  .detail-summary {
-    margin: 0 0 14px;
-    font-size: 15px;
-    color: var(--sub);
+  /* P1-2：主卡胶带 72×18 偏左贴放 */
+  .hero-card :global(.hero-tape) {
+    width: 72px;
+    height: 18px;
+    top: -9px;
+    left: 56px;
+    margin-left: 0;
+    transform: rotate(-3deg);
   }
 
-  .open-ext-btn {
+  .hero-main {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .hero-cat {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 7px 14px;
+    font-size: 13px;
+    color: var(--sub);
+  }
+
+  .hero-title {
+    margin: 2px 0 0;
+    font-family: var(--disp);
+    font-size: 36px;
+    font-weight: 400;
+    line-height: 1.25;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+    word-break: break-word;
+  }
+
+  .hero-summary {
+    margin: 8px 0 0;
+    font-size: 16px;
+    line-height: 1.65;
+    color: var(--ink);
+    max-width: 40em;
+  }
+
+  .hero-actions {
+    margin-top: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .primary-marker-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 44px;
+    padding: 0 16px;
     background: var(--accent);
     color: var(--accent-ink);
     border: 2px solid var(--line);
     border-radius: var(--r-hand);
-    box-shadow: 2px 3px 0 var(--shadow);
+    box-shadow: 3px 3px 0 var(--shadow);
     font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: transform 0.12s ease;
   }
 
-  .detail-body {
+  .primary-marker-btn:hover {
+    transform: translateY(-2px);
+  }
+
+  .fav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 44px;
+    padding: 0 14px;
+    background: var(--card);
+    color: var(--ink);
+    border: 2px solid var(--line);
+    border-radius: var(--r-hand);
+    box-shadow: 2px 3px 0 var(--shadow);
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform 0.12s ease, background-color 0.12s ease;
+  }
+
+  .fav-btn:hover {
+    transform: translateY(-2px);
+    background: var(--chip);
+  }
+
+  .fav-btn[aria-pressed='true'] {
+    background: var(--chip);
+    border-color: var(--line);
+  }
+
+  .fav-btn :global(.fav-ico-filled) {
+    display: none;
+    color: #c88719;
+  }
+
+  .fav-btn[aria-pressed='true'] :global(.fav-ico-outline) {
+    display: none;
+  }
+
+  .fav-btn[aria-pressed='true'] :global(.fav-ico-filled) {
+    display: inline-block;
+  }
+
+  :global(:root[data-theme='dark']) .fav-btn :global(.fav-ico-filled) {
+    color: var(--accent);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .fav-btn :global(.fav-ico-filled) {
+      color: var(--accent);
+    }
+  }
+
+  .install-box {
+    position: relative;
+    flex: 1 1 320px;
+    max-width: 520px;
+    min-width: 0;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 0 3px 0 14px;
+    background: var(--chip);
+    border: 2px solid var(--line);
+    border-radius: var(--r-hand);
+    box-shadow: 2px 3px 0 var(--shadow);
+  }
+
+  .install-code {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+    font-size: 13px;
+    color: var(--ink);
+  }
+
+  .install-code::-webkit-scrollbar {
+    display: none;
+  }
+
+  .install-copy-btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: transparent;
+    color: var(--ink);
+    border: 0;
+    border-radius: var(--r-hand);
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+  }
+
+  .install-copy-btn:hover {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .install-stamp-wrap {
+    position: absolute;
+    top: -14px;
+    right: 8px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .hero-stats {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1.5px dashed var(--dash);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    font-size: 14px;
+    color: var(--sub);
+  }
+
+  .stat-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .stat-ico {
+    color: var(--sub);
+    flex-shrink: 0;
+  }
+
+  .stat-num {
+    font-family: var(--num);
+    font-size: 16px;
+    line-height: 1;
+    letter-spacing: 0.03em;
+    color: var(--ink);
+  }
+
+  .stat-sep {
+    color: var(--sub);
+    opacity: 0.7;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .primary-marker-btn,
+    .fav-btn {
+      transition: none;
+    }
+
+    .primary-marker-btn:hover,
+    .fav-btn:hover {
+      transform: none;
+    }
+  }
+
+  /* P1-3：右上角圆形手绘印章（整体 -6° 倾斜；有评分用 --accent 2px 实线 + 22px 数字） */
+  .rating-seal {
+    width: 72px;
+    height: 72px;
+    border-radius: 52% 48% 51% 49% / 48% 53% 47% 52%;
+    border: 2px solid var(--accent);
+    background: var(--chip);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    transform: rotate(-6deg);
+    flex-shrink: 0;
+    text-align: center;
+    padding: 6px;
+  }
+
+  .rating-seal.is-unrated {
+    border: 1.5px dashed var(--dash);
+    background: transparent;
+    color: var(--sub);
+  }
+
+  .seal-rule {
+    width: 38px;
+    border-top: 1px dashed currentColor;
+    opacity: 0.65;
+  }
+
+  .seal-caption {
+    font-size: 13px;
+    line-height: 1.1;
+  }
+
+  .seal-score {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .seal-num {
+    font-family: var(--num);
+    font-size: 22px;
+    line-height: 1;
+    color: var(--ink);
+  }
+
+  .seal-star-filled {
+    color: #d99b26;
+  }
+
+  :global(:root[data-theme='dark']) .seal-star-filled {
+    color: var(--accent);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .seal-star-filled {
+      color: var(--accent);
+    }
+  }
+
+  /* 主体双栏 */
+  .detail-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 296px;
+    gap: 26px;
+    align-items: start;
+  }
+
+  /* P0-1：笔记本横线画在段落自身，永远落在每行文字下方 3–6px */
+  .notebook-sheet {
+    background-color: var(--card);
+    border: 2px solid var(--line);
+    border-radius: var(--r-hand-lg);
+    box-shadow: 3px 4px 0 var(--shadow);
+    padding: 26px 28px 30px;
+    min-width: 0;
+  }
+
+  .detail-polaroid {
+    background: #ffffff;
+    padding: 5px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-hand);
+    margin-bottom: 20px;
+  }
+
+  .detail-polaroid img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+
+  .markdown-prose {
+    font-size: 15px;
+    line-height: 28px;
+    color: var(--ink);
+    background: none;
+    overflow-wrap: break-word;
+  }
+
+  .markdown-prose :global(:is(p, li)) {
+    line-height: 28px;
+    background-image: linear-gradient(transparent 27px, var(--rule) 27px);
+    background-size: 100% 28px;
+  }
+
+  .markdown-prose :global(:is(h2, h3, blockquote, pre)) {
+    background: none;
+  }
+
+  .markdown-prose :global(blockquote p) {
+    background: none;
+    margin: 0;
+  }
+
+  .markdown-prose :global(> :first-child) {
+    margin-top: 0;
+  }
+
+  .markdown-prose :global(> :last-child) {
+    margin-bottom: 0;
+  }
+
+  .markdown-prose :global(h2) {
+    font-family: var(--disp);
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1.4;
+    margin: 28px 0 8px;
+    border: 0;
+    color: var(--ink);
+  }
+
+  .markdown-prose :global(h3) {
+    font-family: var(--disp);
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1.4;
+    margin: 20px 0 6px;
+    border: 0;
+    color: var(--ink);
+  }
+
+  .markdown-prose :global(p),
+  .markdown-prose :global(ul),
+  .markdown-prose :global(ol) {
+    margin: 0 0 14px;
+    line-height: 28px;
+  }
+
+  .markdown-prose :global(ul),
+  .markdown-prose :global(ol) {
+    padding-left: 20px;
+  }
+
+  .markdown-prose :global(blockquote) {
+    margin: 14px 0;
+    padding: 8px 14px;
+    background: var(--chip);
+    border-left: 3px solid var(--accent);
+    border-radius: 4px 10px 8px 4px;
+    color: var(--ink);
+  }
+
+  .markdown-prose :global(code) {
+    background: var(--chip);
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--dash);
+    font-size: 13px;
+  }
+
+  .markdown-prose :global(pre) {
+    margin: 14px 0;
+    padding: 12px 14px;
+    background: var(--chip);
+    border: 1.5px dashed var(--line);
+    border-radius: var(--r-hand);
+    overflow-x: auto;
+    line-height: 1.55;
+  }
+
+  .markdown-prose :global(pre code) {
+    background: transparent;
+    border: 0;
+    padding: 0;
+  }
+
+  .markdown-prose :global(a) {
+    border-bottom: 1.5px dashed var(--line);
+  }
+
+  /* P1-4：右侧「项目信息」手账表格 Grid 对齐 */
+  .info-ledger {
     background: var(--card);
     border: 2px solid var(--line);
     border-radius: var(--r-hand);
-    padding: 18px 20px;
+    box-shadow: 3px 4px 0 var(--shadow);
+    padding: 16px 16px 12px;
+    min-width: 0;
   }
 
-  .detail-body :global(a) {
-    border-bottom: 1.5px dashed var(--line);
+  .ledger-title {
+    margin: 0 0 8px;
+    font-family: var(--disp);
+    font-size: 18px;
+    font-weight: 400;
+    color: var(--ink);
+  }
+
+  .ledger-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ledger-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: baseline;
+    padding: 8px 0;
+    border-top: 1px dashed var(--dash);
+    font-size: 14px;
+  }
+
+  .ledger-item.is-tags,
+  .ledger-item.is-tools {
+    align-items: start;
+  }
+
+  .ledger-label {
+    color: var(--sub);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .ledger-val,
+  .ledger-cat-link,
+  .ledger-ext-link {
+    justify-self: end;
+    max-width: min(100%, 190px);
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ledger-cat-link,
+  .ledger-ext-link {
+    color: var(--ink);
+    border-bottom: 1.5px dashed var(--dash);
+  }
+
+  .ledger-cat-link:hover,
+  .ledger-ext-link:hover {
+    border-bottom-color: var(--line);
+  }
+
+  .inline-ico {
+    vertical-align: -2.5px;
+    margin-right: 4px;
+  }
+
+  .inline-ico-right {
+    vertical-align: -2px;
+    margin-left: 3px;
+  }
+
+  .tag-chips,
+  .tool-list {
+    justify-self: end;
+    max-width: 82%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+
+  .tag-chip {
+    background: var(--chip);
+    border: 1px solid var(--dash);
+    border-radius: var(--r-hand);
+    padding: 1px 7px;
+    font-size: 13px;
+    color: var(--sub);
+  }
+
+  .tool-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--ink);
+  }
+
+  .num {
+    font-family: var(--num);
+    font-size: 16px;
+    line-height: 1;
+    letter-spacing: 0.03em;
+    color: var(--sub);
+  }
+
+  /* 底部同分类推荐 */
+  .related-section {
+    padding-top: 8px;
+    border-top: 2px dashed var(--dash);
+  }
+
+  .related-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .related-title {
+    margin: 0;
+    font-family: var(--disp);
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--ink);
+  }
+
+  .related-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--sub);
+    border-bottom: 1px dashed var(--dash);
+  }
+
+  .related-more:hover {
+    color: var(--ink);
+    border-bottom-color: var(--line);
+  }
+
+  .related-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px;
+    align-items: stretch;
+  }
+
+  @media (max-width: 1023px) {
+    .detail-columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .related-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
+  }
+
+  @media (max-width: 639px) {
+    .hero-card {
+      padding: 22px 16px 18px;
+    }
+
+    .hero-top {
+      gap: 12px;
+    }
+
+    .hero-actions {
+      gap: 10px;
+    }
+
+    .primary-marker-btn {
+      flex: 1;
+      padding: 0 12px;
+    }
+
+    .fav-btn {
+      flex: 0 0 auto;
+      padding: 0 12px;
+    }
+
+    .install-box {
+      flex: 1 0 100%;
+      width: 100%;
+      max-width: none;
+    }
+
+    .hero-card :global(.hero-tape) {
+      left: 28px;
+    }
+
+    .hero-title {
+      font-size: 26px;
+    }
+
+    .rating-seal {
+      width: 62px;
+      height: 62px;
+    }
+
+    .notebook-sheet {
+      padding: 20px 16px 24px;
+    }
+
+    .related-grid {
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
   }
 </style>

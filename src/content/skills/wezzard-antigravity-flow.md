@@ -1,5 +1,5 @@
 ---
-name: 反重力调用flow
+name: 反重力调用 Flow
 slug: wezzard-antigravity-flow
 category: 视频
 summary: 在 Antigravity 内置浏览器中使用 Google Flow 创作流程。

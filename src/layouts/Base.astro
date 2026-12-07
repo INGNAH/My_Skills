@@ -3,6 +3,8 @@ import '../styles/tokens.css';
 import '../styles/global.css';
 import SearchBar from '../components/SearchBar.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
+import Icon from '../components/Icon.astro';
+import CollectModal from '../components/CollectModal.astro';
 import { SITE_CONFIG, pageUrl } from '../data/site';
 
 export interface Props {
@@ -72,11 +74,30 @@ const fullTitle = title === SITE_CONFIG.title ? title : `${title} · ${SITE_CONF
 
         <div class="header-controls">
           {showSearch && <SearchBar />}
+          {
+            SITE_CONFIG.showAddSkillButton && (
+              <button
+                type="button"
+                class="header-collect-btn"
+                id="mobile-collect-btn"
+                data-open-collect-modal
+                aria-haspopup="dialog"
+                aria-controls="collect-modal"
+                aria-label="打开待收录清单"
+              >
+                <Icon name="plus" size={16} />
+                <span>收录</span>
+                <span class="collect-badge" data-collect-badge hidden>0</span>
+              </button>
+            )
+          }
           <ThemeToggle />
         </div>
       </header>
 
       <slot />
     </div>
+
+    <CollectModal />
   </body>
 </html>

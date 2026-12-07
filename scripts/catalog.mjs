@@ -54,7 +54,16 @@ export async function api(path, optional = false) {
     signal: AbortSignal.timeout(30000),
   });
   if (optional && response.status === 404) return null;
-  if (!response.ok) throw Error(path + " HTTP " + response.status);
+  if (!response.ok) {
+    const rateLimited = response.status === 429 ||
+      (response.status === 403 &&
+        (response.headers.get("x-ratelimit-remaining") === "0" ||
+          response.headers.has("retry-after") ||
+          /rate limit/i.test(await response.text())));
+    if (rateLimited)
+      throw Error("GitHub API 已限流，请等待额度恢复或设置 GITHUB_TOKEN 后重试。");
+    throw Error(path + " HTTP " + response.status);
+  }
   return response.json();
 }
 export function repository(link) {

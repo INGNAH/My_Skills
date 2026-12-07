@@ -1,7 +1,5 @@
 ---
 import Icon from './Icon.astro';
-import Tape from './Tape.astro';
-import Stamp from './Stamp.astro';
 import { SITE_CONFIG, pageUrl } from '../data/site';
 import type { CategoryWithCount } from '../utils/skills';
 
@@ -24,6 +22,7 @@ const { categories, totalCount, activeSlug = 'all' } = Astro.props;
       >
         <span class="cat-item-inner">
           <Icon name="cat-all" size={18} class="cat-icon" />
+          <span class="cat-dot is-placeholder" aria-hidden="true" />
           <span class="cat-name">全部技能</span>
           <span class="cat-count">{totalCount}</span>
         </span>
@@ -61,12 +60,13 @@ const { categories, totalCount, activeSlug = 'all' } = Astro.props;
             type="button"
             class="add-skill-btn"
             id="open-add-skill-btn"
+            data-open-collect-modal
             aria-haspopup="dialog"
-            aria-expanded="false"
-            aria-controls="add-skill-popover"
+            aria-controls="collect-modal"
           >
             <Icon name="plus" size={16} />
             <span>新增 Skill</span>
+            <span class="collect-badge" data-collect-badge hidden>0</span>
           </button>
         </div>
       )
@@ -74,81 +74,22 @@ const { categories, totalCount, activeSlug = 'all' } = Astro.props;
   </div>
 </aside>
 
-{
-  SITE_CONFIG.showAddSkillButton && (
-    <div class="note-backdrop" id="add-skill-popover" hidden>
-      <div
-        class="sticky-note-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label="新增 Skill 口令"
-      >
-        <Tape colorVar="--m5" />
-        <div class="sticky-note-row">
-          <code class="cmd-text" id="add-skill-cmd">收录 &lt;链接&gt;</code>
-          <button type="button" class="copy-cmd-btn" id="copy-add-cmd-btn">
-            <Icon name="copy" size={15} />
-            <span>复制</span>
-          </button>
-        </div>
-        <div class="copied-feedback" id="add-copied-stamp" hidden>
-          <Stamp tone="done">已复制 ✓</Stamp>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 <script is:inline>
   (() => {
-    const openBtn = document.getElementById('open-add-skill-btn');
-    const backdrop = document.getElementById('add-skill-popover');
-    const copyBtn = document.getElementById('copy-add-cmd-btn');
-    const stampEl = document.getElementById('add-copied-stamp');
-    if (!openBtn || !backdrop) return;
+    const navEl = document.querySelector('.cat-nav');
+    const activeEl = document.querySelector('.cat-nav .cat-item.is-active');
 
-    let stampTimer = null;
-
-    function openPopover() {
-      backdrop.hidden = false;
-      openBtn.setAttribute('aria-expanded', 'true');
-      if (stampEl) stampEl.hidden = true;
+    function syncNavMask() {
+      if (!navEl) return;
+      navEl.classList.toggle('at-start', navEl.scrollLeft <= 4);
     }
 
-    function closePopover() {
-      backdrop.hidden = true;
-      openBtn.setAttribute('aria-expanded', 'false');
+    if (activeEl && window.innerWidth < 1024) {
+      activeEl.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
     }
-
-    openBtn.addEventListener('click', () => {
-      if (backdrop.hidden) openPopover();
-      else closePopover();
-    });
-
-    backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop) closePopover();
-    });
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !backdrop.hidden) {
-        closePopover();
-        openBtn.focus();
-      }
-    });
-
-    if (copyBtn) {
-      copyBtn.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText('收录 <链接>');
-          if (stampEl) {
-            stampEl.hidden = false;
-            clearTimeout(stampTimer);
-            stampTimer = setTimeout(() => {
-              stampEl.hidden = true;
-            }, 2000);
-          }
-        } catch {}
-      });
+    if (navEl) {
+      syncNavMask();
+      navEl.addEventListener('scroll', syncNavMask, { passive: true });
     }
   })();
 </script>
@@ -165,7 +106,7 @@ const { categories, totalCount, activeSlug = 'all' } = Astro.props;
     border: 2px solid var(--line);
     border-radius: var(--r-hand);
     box-shadow: 3px 4px 0 var(--shadow);
-    padding: 12px 10px;
+    padding: 12px 14px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -200,10 +141,10 @@ const { categories, totalCount, activeSlug = 'all' } = Astro.props;
   .cat-item.is-active::before {
     content: '';
     position: absolute;
-    inset: 2px 3px;
+    inset: 2px -4px;
     background: var(--accent);
     border-radius: var(--r-marker);
-    transform: rotate(-0.8deg) skewX(-2deg);
+    transform: rotate(-1deg) skewX(-2deg);
     z-index: 0;
   }
 
@@ -223,8 +164,13 @@ const { categories, totalCount, activeSlug = 'all' } = Astro.props;
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    border: 1px solid var(--line);
+    border: 0;
+    box-shadow: 0 0 0 1.5px #3a3026;
     flex-shrink: 0;
+  }
+
+  .cat-dot.is-placeholder {
+    visibility: hidden;
   }
 
   .cat-name {
@@ -237,7 +183,9 @@ const { categories, totalCount, activeSlug = 'all' } = Astro.props;
 
   .cat-count {
     font-family: var(--num);
-    font-size: 15px;
+    font-size: 16px;
+    line-height: 1;
+    letter-spacing: 0.03em;
     color: var(--sub);
     flex-shrink: 0;
   }
@@ -248,7 +196,7 @@ const { categories, totalCount, activeSlug = 'all' } = Astro.props;
 
   .add-skill-zone {
     padding-top: 8px;
-    border-top: 1.5px dashed color-mix(in srgb, var(--line) 45%, transparent);
+    border-top: 1.5px dashed var(--dash);
   }
 
   .add-skill-btn {
@@ -271,67 +219,6 @@ const { categories, totalCount, activeSlug = 'all' } = Astro.props;
     background: var(--chip);
   }
 
-  /* 便签浮层（A3） */
-  .note-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(30, 24, 18, 0.24);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    z-index: 50;
-  }
-
-  .sticky-note-dialog {
-    position: relative;
-    background: var(--card);
-    border: 2px solid var(--line);
-    border-radius: var(--r-hand-lg);
-    box-shadow: 5px 6px 0 var(--shadow);
-    padding: 22px 20px 18px;
-    min-width: 260px;
-    max-width: 340px;
-    transform: rotate(-0.8deg);
-  }
-
-  .sticky-note-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    background: var(--chip);
-    border: 1.5px dashed var(--line);
-    border-radius: var(--r-hand);
-    padding: 8px 10px;
-  }
-
-  .cmd-text {
-    font-size: 14px;
-    color: var(--ink);
-    white-space: nowrap;
-  }
-
-  .copy-cmd-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 10px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    border: 2px solid var(--line);
-    border-radius: var(--r-hand);
-    font-size: 13px;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-
-  .copied-feedback {
-    margin-top: 10px;
-    display: flex;
-    justify-content: flex-end;
-  }
-
   /* §5.3 平板与手机：顶部横向滚动「标签贴纸」行 */
   @media (max-width: 1023px) {
     .sidebar-wrap {
@@ -341,8 +228,11 @@ const { categories, totalCount, activeSlug = 'all' } = Astro.props;
     .sidebar-card {
       flex-direction: row;
       align-items: center;
-      padding: 8px 10px;
-      gap: 8px;
+      border: 0;
+      box-shadow: none;
+      background: transparent;
+      padding: 0;
+      gap: 10px;
     }
 
     .cat-nav {
@@ -350,24 +240,68 @@ const { categories, totalCount, activeSlug = 'all' } = Astro.props;
       align-items: center;
       gap: 8px;
       overflow-x: auto;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
       flex: 1;
       min-width: 0;
-      padding: 2px 0;
-      scrollbar-width: thin;
+      padding: 4px 24px 8px 2px;
+      -webkit-mask-image: linear-gradient(
+        90deg,
+        transparent,
+        #000 20px,
+        #000 calc(100% - 24px),
+        transparent
+      );
+      mask-image: linear-gradient(
+        90deg,
+        transparent,
+        #000 20px,
+        #000 calc(100% - 24px),
+        transparent
+      );
+    }
+
+    .cat-nav.at-start {
+      -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+      mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+    }
+
+    .cat-nav::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cat-dot.is-placeholder {
+      display: none;
     }
 
     .cat-item {
       flex-shrink: 0;
-      border: 1.5px solid color-mix(in srgb, var(--line) 55%, transparent);
-      background: var(--paper);
+      scroll-snap-align: center;
+      border: 1.5px solid var(--line);
+      background: var(--card);
+      box-shadow: 2px 2px 0 var(--shadow);
       padding: 5px 10px;
+    }
+
+    .cat-item.is-active {
+      background: var(--accent);
+      border: 2px solid var(--line);
+      color: #3a3026;
+      transform: rotate(-1deg);
+    }
+
+    .cat-item.is-active .cat-count {
+      color: #3a3026;
+    }
+
+    .cat-item.is-active::before {
+      display: none;
     }
 
     .add-skill-zone {
       padding-top: 0;
-      padding-left: 8px;
+      padding-left: 4px;
       border-top: 0;
-      border-left: 1.5px dashed color-mix(in srgb, var(--line) 45%, transparent);
       flex-shrink: 0;
     }
 
@@ -376,6 +310,27 @@ const { categories, totalCount, activeSlug = 'all' } = Astro.props;
       padding: 5px 10px;
       white-space: nowrap;
       font-size: 13px;
+      background: var(--card);
+    }
+  }
+
+  @media (max-width: 639px) {
+    .add-skill-zone {
+      display: none;
+    }
+
+    .cat-nav {
+      gap: 6px;
+      padding: 4px 22px 8px 2px;
+    }
+
+    .cat-item {
+      padding: 4px 8px;
+      font-size: 13px;
+    }
+
+    .cat-item-inner {
+      gap: 5px;
     }
   }
 </style>

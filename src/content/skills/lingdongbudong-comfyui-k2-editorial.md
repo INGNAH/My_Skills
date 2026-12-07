@@ -1,5 +1,5 @@
 ---
-name: comfy白垩光插件
+name: comfy 白垩光插件
 slug: lingdongbudong-comfyui-k2-editorial
 category: 绘图
 summary: 在 ComfyUI 中组合母题和角色，装配白垩光风格长提示词。
