@@ -9,6 +9,7 @@ installed: false
 addedAt: 2026-12-04
 tags:
   - 网站
+install: "https://hruiccc.github.io/RuiC-PoseAtlas/ 在线网站"
 ---
 
 ## 适用场景与用法
