@@ -81,3 +81,11 @@
 - 验证：`npm run build` 27 页零警告；`git status` 仅上述改动与 `review/r11/`，`pbakaus-impeccable.md` 仍为 `draft: true`。
 - 本轮未提交、未推送，待用户确认后再提交推送。
 
+## R12 · Neon / Codex / CodeBuddy（手绘排序、#标签搜索、五星打分、安装开关与美术审核）
+- **排序与搜索**：新增 `src/components/SortBar.astro`（手绘风自定义下拉菜单，保留收录时间 / 最近更新 / 推荐指数 3 项，自动回退旧 `stars` 缓存，荧光笔黄选中态无系统蓝）；`SearchBar.astro` 支持多词 AND 与 `#标签` 仅搜标签，精简 placeholder 为「搜索技能或 #标签…」适配 375px。
+- **五星打分与安装开关**：详情页印章下方新增 5 星点击打分（支持再次点击取消回到待评），右侧「项目信息 → 本地状态」改为始终可见的手绘滑条开关；均复用 `DetailEditor.astro` 的 `writeFile` 串行队列实现「本地 `localStorage` 即时生效 + 有 Token 自动写回 GitHub frontmatter」。
+- **全站星级同步**：新增 `src/utils/ratings.ts`，`SkillCard.astro` 自动同步本地评分并切换 `.fallback-tags`，覆盖首页、分类页及详情页底部「同分类的其他 Skill」。
+- **美术评审与打磨**：CodeBuddy 截取 `review/r12/` 6 张 2x DPR 图，Neon 对照 §5 与参考 PDF 输出 `REVIEW-4.md`；Codex 修复深色星色、375px 简介宽度、来源链接 `↗` 裁切、13px 字号红线及 Token 弹窗 3px 大圆角外框与 2px 控件描边，详情页面包屑切换为 `ZCOOL KuaiLe` 手绘体。
+- **改动文件**：`src/components/{SortBar,SearchBar,SkillCard,DetailEditor}.astro`、`src/utils/ratings.ts`、`src/pages/{index,category/[slug],skills/[slug]}.astro`、`src/styles/global.css`、`REVIEW-4.md`、`review/r12/*.png`。
+- **验证与发布**：`npm run build` 27 页零错误零警告，375px 零横滚；已基于远端在线编辑提交 `fdc310b` rebase 并推送上线（`a9b245d`）。
+

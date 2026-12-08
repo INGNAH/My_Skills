@@ -183,6 +183,7 @@ flowchart LR
 | **R8** | **agy + Codex** | 收录弹窗、队列脚本、详情页改版（收藏 + GitHub 信息） | `CollectModal.astro`、`collect-queue.mjs`、`repos.ts` |
 | **R9** | **Claude** | **美术评审 #3**（弹窗与详情页截图） | `REVIEW-3.md` |
 | **R11** | **Codex + WorkBuddy** | 详情页在线编辑：移除收藏、安装命令框常驻、手绘 Token 弹窗直连 GitHub 提交 | `DetailEditor.astro`、`review/r11/` 截图 |
+| **R12** | **Neon + Codex + CodeBuddy** | 手绘风自定义排序、`#标签` 搜索、详情页 5 星打分与「本地状态」滑条开关（本地即时 + Token 写回 GitHub）、美术评审与修复 | `SortBar.astro`、`ratings.ts`、`REVIEW-4.md`、`review/r12/` 截图（已上线 `a9b245d`） |
 
 **交接规则（省 Opus 额度的关键）**
 - 每轮结束，执行者在 `HANDOFF.md` 末尾追加：做了什么、改了哪些文件、遗留问题、下一位该注意什么（≤15 行）
