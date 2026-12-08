@@ -8,6 +8,7 @@ source: github
 installed: false
 addedAt: 2026-12-04
 install: "npx skills add s1dashu/ip-as-logo-skill"
+rating: 4
 ---
 
 ## 适用场景与用法
