@@ -7,6 +7,7 @@ link: https://github.com/life908/china-manufacturing-knowledge-base
 source: github
 installed: false
 addedAt: 2026-11-30
+install: "https://zhizaofde.com/wiki/"
 ---
 
 ## 适用场景与用法
