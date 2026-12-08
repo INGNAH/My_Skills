@@ -7,9 +7,6 @@ link: https://github.com/ningzimu/codex-ppt-skill
 source: github
 installed: false
 addedAt: 2026-10-13
-tags:
-  - 文档类
-  - 演示
 ---
 
 ## 适用场景与用法

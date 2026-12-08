@@ -13,13 +13,13 @@ export interface Props {
 
 const { skill } = Astro.props;
 const slug = getSkillSlug(skill);
-const { name, category, summary, link, cover, rating, tools = [], addedAt, tags = [] } = skill.data;
+const { name, category, summary, link, cover, rating, tools = [], addedAt } = skill.data;
 
 const repo = isGitHubUrl(link) ? getRepoMeta(slug) : undefined;
 const catMeta = getCategoryMeta(category);
 const rot = getCardRotation(slug);
 const detailHref = pageUrl(`/skills/${slug}`);
-const searchText = [name, summary, category, ...tags, ...tools].join(' ');
+const searchText = [name, summary, category, ...tools].join(' ');
 
 const toolIconMap: Record<string, string> = {
   claude: 'tool-claude',
@@ -28,14 +28,9 @@ const toolIconMap: Record<string, string> = {
 };
 
 const hasRating = typeof rating === 'number' && rating > 0;
-const hasTools = tools.length > 0;
-const fallbackTags =
-  !hasTools
-    ? tags.filter((t) => t.trim() && t.trim() !== category.trim()).slice(0, 2)
-    : [];
 ---
 
-<div class="masonry-item" data-skill-item data-search-text={searchText} data-slug={slug} data-tags={JSON.stringify(tags)}
+<div class="masonry-item" data-skill-item data-search-text={searchText} data-slug={slug}
   data-stars={repo?.stars ?? ''} data-pushed-at={repo?.pushedAt ?? ''} data-added-at={addedAt} data-rating={rating ?? ''}>
   <article class="skill-card" style={`--rot: ${rot};`}>
     {/* 1. 顶部居中胶带（46×14, -2°, 颜色=分类色） */}
@@ -97,13 +92,6 @@ const fallbackTags =
                   </span>
                 );
               })}
-            </span>
-          )
-        }
-        {
-          fallbackTags.length > 0 && (
-            <span class="fallback-tags" hidden={hasRating}>
-              {fallbackTags.map((t) => `#${t}`).join('  ')}
             </span>
           )
         }
@@ -248,14 +236,6 @@ const fallbackTags =
     flex: 1;
     overflow: hidden;
     white-space: nowrap;
-  }
-
-  .fallback-tags {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: 13px;
-    color: var(--sub);
   }
 
   .rating-stars {

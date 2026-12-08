@@ -8,6 +8,9 @@ const queueFile = "collect-queue.json";
 const hintsFile = ".cache/queue-hints.json";
 const reportFile = ".cache/queue-report.json";
 
+// 与 src/data/categories.ts 中 CATEGORY_MAP 的顺序一致。
+const categories = ["文档类", "视频", "绘图", "游戏", "网站", "知识", "工具", "网页与界面", "其他"];
+
 function readQueue() {
   const queue = JSON.parse(fs.readFileSync(queueFile, "utf8").replace(/^\uFEFF/, ""));
   if (queue?.version !== 1 || !Array.isArray(queue.items))
@@ -16,9 +19,9 @@ function readQueue() {
   return queue.items.map((item, index) => {
     try {
       if (!item || typeof item.name !== "string" || !item.name.trim() ||
-        typeof item.link !== "string" || typeof item.summary !== "string" ||
+        typeof item.link !== "string" ||
         typeof item.addedAt !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(item.addedAt))
-        throw Error("需要名称、链接、摘要和 YYYY-MM-DD 格式的添加日期。");
+        throw Error("需要名称、链接和 YYYY-MM-DD 格式的添加日期。");
       const date = new Date(item.addedAt);
       if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== item.addedAt)
         throw Error("添加日期无效。");
@@ -28,9 +31,13 @@ function readQueue() {
         throw Error("需要不含凭据的 HTTP 或 HTTPS 链接。");
       const source = url.hostname === "github.com" ? "github" : "web";
       if (source === "github") repository(link);
-      return { link, source, addedAt: item.addedAt, userHint: { name: item.name, summary: item.summary } };
+      const category = item.category === undefined ? "其他" : item.category;
+      if (!categories.includes(category)) throw Error("分类无效，请选择：" + categories.join("、"));
+      const note = item.note ?? item.summary ?? "";
+      if (typeof note !== "string") throw Error("备注必须是文本。");
+      return { link, source, addedAt: item.addedAt, userHint: { name: item.name, category, note } };
     } catch (error) {
-      throw Error(`第 ${index + 1} 条队列记录无效：${error.message}`);
+      return { link: item?.link, reason: `第 ${index + 1} 条队列记录无效：${error.message}` };
     }
   });
 }
@@ -67,7 +74,13 @@ async function run() {
   const hints = {};
   if (!dryRun) fs.mkdirSync(".cache", { recursive: true });
 
-  for (const { link, source, addedAt, userHint } of items) {
+  for (const item of items) {
+    if (item.reason) {
+      report.failed.push(item);
+      console.error(item.reason);
+      continue;
+    }
+    const { link, source, addedAt, userHint } = item;
     if (links.has(link)) {
       report.skipped.push({ link, reason: "已收录或队列内重复" });
       console.log(`跳过 ${link}（已收录或队列内重复）`);

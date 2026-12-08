@@ -7,8 +7,6 @@ link: https://github.com/INK-Q/agy-fast/blob/main/README.zh-CN.md
 source: github
 installed: true
 addedAt: 2026-12-03
-tags:
-  - 工具
 ---
 
 ## 适用场景与用法

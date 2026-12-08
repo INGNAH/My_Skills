@@ -10,7 +10,7 @@
 | 阶段 | 内容 |
 |---|---|
 | **MVP（本次）** | 首页：左侧分类栏 + 右侧瀑布流卡片 + 搜索；详情页：每个 skill 一页；19 条数据从 Notion 导出迁入；浅色 / 黑板深色主题；部署到 GitHub Pages |
-| **V1.1** | 标签筛选；收藏（localStorage），详情页收藏按钮已在 R11 移除 |
+| **V1.1** | 收藏（localStorage），详情页收藏按钮已在 R11 移除 |
 | **以后** | 独立域名、Decap CMS 在线编辑、分享给别人 |
 
 不做：账号体系、后端数据库、评分系统（skillhey 的「质量评分」改为自己的「推荐指数 ★1–5」）。
@@ -58,7 +58,6 @@ slug: impeccable                 # 必填，URL 用，英文小写-连字符
 category: 网页与界面              # 必填，来自 Notion「分类」
 summary: 面向 AI 编程 Agent 的前端设计 Skill   # 必填，「简单描述」，卡片显示，≤60 字
 link: https://github.com/pbakaus/impeccable   # 必填，「链接」
-tags: [前端, 设计]                # 选填
 install: npx impeccable install  # 选填，详情页带复制按钮
 cover: /covers/impeccable.png    # 选填，没有则显示手绘占位图
 rating: 4                        # 选填 1–5，我的推荐指数
@@ -135,7 +134,7 @@ slug：GitHub 链接取 `owner-repo`（tree 子路径取最后一段），否则
 - 左：大标题、简介、按钮组（**黄色马克笔主按钮「打开链接 ↗」**、安装命令框带复制按钮——复制后弹出「已复制 ✓」小印章）
 - 右上：推荐指数做成**圆形手绘印章**（替代 skillhey 的质量评分框，轻微 -6° 旋转）
 - 正文区：Markdown 渲染，像贴在笔记本上的一张大纸（横线纸背景可选，行高对齐 28px）
-- 右侧栏「项目信息」：分类、标签、适用工具、添加时间、链接 —— 用虚线分隔，像表格手账
+- 右侧栏「项目信息」：分类、适用工具、添加时间、链接 —— 用虚线分隔，像表格手账
 - 底部：「同分类的其他 skill」3 张小卡片
 
 ### 5.7 手绘图标
@@ -148,6 +147,7 @@ slug：GitHub 链接取 `owner-repo`（tree 子路径取最后一段），否则
 4. 字体只用这三种；加载失败回退系统字体不崩布局
 5. `prefers-reduced-motion` 关闭所有动画
 6. 不允许出现：渐变紫色背景、玻璃拟态、默认蓝色链接、AI 味的大圆角阴影卡片
+7. 描边与手写数字统一：大弹窗外框 3px，常规卡片/输入框/按钮/标签/角标一律 2px solid var(--line) + 硬投影，仅虚线分隔线与虚线容器用 1.5px dashed，禁止 1px 细实线边框；Patrick Hand（--num）数字字号 ≥ 15px
 
 ## 6. 新增 Skill：agy / Codex 本地收录（不做后台）
 
@@ -161,7 +161,7 @@ flowchart LR
 
 1. 用户说：**「收录 https://github.com/xxx/yyy」**（可附「分类：视频，重点写 xxx」）
 2. `node scripts/fetch-skill.mjs <链接>`：GitHub 公开 API（无需 Key，60 次/小时）拉 repo 元数据 + README（+ SKILL.md）→ `.cache/<slug>.json`，并预填 frontmatter 机器字段
-3. AI 按 `scripts/prompts/skill-writer.md` 写：名称、≤60 字 summary、分类（优先已有分类）、标签、安装命令、详细介绍（用途 / 适合场景 / 使用方法 / 示例 prompt / 注意事项）→ `src/content/skills/<slug>.md`，`draft: true`
+3. AI 按 `scripts/prompts/skill-writer.md` 写：名称、≤60 字 summary、分类（优先已有分类）、安装命令、详细介绍（用途 / 适合场景 / 使用方法 / 示例 prompt / 注意事项）→ `src/content/skills/<slug>.md`，`draft: true`
 4. `npm run dev` 预览 → 用户确认后改 `draft: false` → commit + push
 - 批量：「补全所有缺详细介绍的条目」（首次导入的 19 条用这个补全）
 - 指令文件：`AGENTS.md`（Codex）+ agy 项目级 skill（**目录路径待查 agy 文档确认**，内容同 AGENTS.md）
@@ -184,6 +184,7 @@ flowchart LR
 | **R9** | **Claude** | **美术评审 #3**（弹窗与详情页截图） | `REVIEW-3.md` |
 | **R11** | **Codex + WorkBuddy** | 详情页在线编辑：移除收藏、安装命令框常驻、手绘 Token 弹窗直连 GitHub 提交 | `DetailEditor.astro`、`review/r11/` 截图 |
 | **R12** | **Neon + Codex + CodeBuddy** | 手绘风自定义排序、`#标签` 搜索、详情页 5 星打分与「本地状态」滑条开关（本地即时 + Token 写回 GitHub）、美术评审与修复 | `SortBar.astro`、`ratings.ts`、`REVIEW-4.md`、`review/r12/` 截图（已上线 `a9b245d`） |
+| **R13** | **Neon + Codex + CodeBuddy** | 收录弹窗分类必选 + 备注 +「其他」常驻末位分类、美术评审与描边红线统一、彻底清理全站小标签 `tags`（含 20 篇 md） | `DropdownChevron.astro`、`CollectModal.astro`、`REVIEW-5.md`、`review/r13/` 截图 |
 
 **交接规则（省 Opus 额度的关键）**
 - 每轮结束，执行者在 `HANDOFF.md` 末尾追加：做了什么、改了哪些文件、遗留问题、下一位该注意什么（≤15 行）

@@ -28,8 +28,6 @@ export function syncSkillCardRatings() {
     card.dataset.builtRating ??= card.dataset.rating || '';
     const rating = Object.hasOwn(ratings, slug) ? String(ratings[slug] ?? '') : card.dataset.builtRating;
     card.dataset.rating = rating;
-    const tags = card.querySelector<HTMLElement>('.fallback-tags');
-    if (tags) tags.hidden = Boolean(rating || card.querySelector('.tool-badges'));
     const stars = card.querySelector<HTMLElement>('.rating-stars')!;
     stars.hidden = !rating;
     stars.title = '推荐指数 ' + rating + '/5';

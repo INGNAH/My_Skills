@@ -7,9 +7,6 @@ link: https://github.com/liucongg/liucong-skills/tree/main/skills/painterly-3d2-
 source: github
 installed: false
 addedAt: 2026-10-13
-tags:
-  - 视频
-  - 影像
 ---
 
 ## 适用场景与用法

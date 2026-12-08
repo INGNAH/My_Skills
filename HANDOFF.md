@@ -89,3 +89,11 @@
 - **改动文件**：`src/components/{SortBar,SearchBar,SkillCard,DetailEditor}.astro`、`src/utils/ratings.ts`、`src/pages/{index,category/[slug],skills/[slug]}.astro`、`src/styles/global.css`、`REVIEW-4.md`、`review/r12/*.png`。
 - **验证与发布**：`npm run build` 27 页零错误零警告，375px 零横滚；已基于远端在线编辑提交 `fdc310b` rebase 并推送上线（`a9b245d`）。
 
+## R13 · Neon / Codex / CodeBuddy（收录分类与备注、「其他」分类、描边统一与小标签清理）
+- **收录弹窗与「其他」分类**：`src/data/categories.ts` 新增「其他」（`slug: other`）并导出 9 项预设顺序；侧栏「其他」固定排在最后且 0 条常驻显示，`/category/other` 渲染居中手绘胶带空状态卡；`CollectModal.astro` 新增必填手绘分类下拉（默认「其他」，复用 `DropdownChevron.astro`）并将「仓库简介」改为「备注」（注明不显示在网站上），兼容旧暂存队列与 `collect-queue.mjs` / `skill-writer.md`（AI 必须采用用户指定分类）。
+- **后续新增分类流程**：以后「其他」里攒多后，只需在 `src/data/categories.ts` 的 `CATEGORY_MAP` 补充新分类（名称、`slug`、手绘图标、马卡龙色）并同步更新 `scripts/collect-queue.mjs` 预设列表，再把对应 `src/content/skills/*.md` 的 `category` 改过去即可。
+- **美术评审与规范补齐**：CodeBuddy 截 `review/r13/` 6 张图，输出 `REVIEW-5.md`；Codex 修复 375px 暂存条目排版与链接单行省略、分类马卡龙 chip、空状态居中卡片，并按全站规范统一弹窗外框 3px、列表卡片/角标/按钮/标签一律 2px + 硬投影、`--num` 字号 ≥ 15px，写入 `PLAN.md §5.8` 第 7 条红线。
+- **小标签清理**：按用户确认彻底移除全站 `tags` 功能（保留全部分类）：清理 `SearchBar.astro`、`SkillCard.astro`、`ratings.ts`、`skills/[slug].astro`、`content.config.ts`、`skill-writer.md` 及 `src/content/skills/` 全部 20 篇 Markdown 的 `tags:` 字段。
+- **改动文件**：`src/components/{CollectModal,SortBar,DropdownChevron,SearchBar,SkillCard}.astro`、`src/data/categories.ts`、`src/utils/{skills,ratings}.ts`、`src/pages/{category/[slug],skills/[slug]}.astro`、`src/styles/global.css`、`src/content.config.ts`、`src/content/skills/*.md`（20 篇）、`scripts/{collect-queue.mjs,prompts/skill-writer.md}`、`PLAN.md`、`HANDOFF.md`、`REVIEW-5.md`、`review/r13/*.png`。
+- **验证**：`npm run build` 28 页零错误零警告，新旧队列 dry-run 通过，375px 零横滚，Neon 视觉复审通过。
+

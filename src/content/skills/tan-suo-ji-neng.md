@@ -7,8 +7,6 @@ link: https://skillhey.com/zh/skills
 source: web
 installed: false
 addedAt: 2026-11-23
-tags:
-  - 网站
 ---
 
 ## 适用场景与用法

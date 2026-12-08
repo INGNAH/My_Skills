@@ -7,9 +7,6 @@ link: https://github.com/JuneYaooo/rea-video/blob/main/i18n/README_zh.md
 source: github
 installed: false
 addedAt: 2026-11-27
-tags:
-  - 视频
-  - 影像
 ---
 
 ## 适用场景与用法

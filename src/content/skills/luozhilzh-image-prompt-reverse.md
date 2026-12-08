@@ -7,9 +7,6 @@ link: https://github.com/luozhilzh/image-prompt-reverse
 source: github
 installed: true
 addedAt: 2026-10-13
-tags:
-  - 绘图
-  - 视觉设计
 ---
 
 ## 适用场景与用法

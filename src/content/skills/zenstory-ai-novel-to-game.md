@@ -7,8 +7,6 @@ link: https://github.com/zenstory-ai/novel-to-game/tree/main
 source: github
 installed: false
 addedAt: 2026-11-03
-tags:
-  - 游戏
 ---
 
 ## 适用场景与用法

@@ -7,9 +7,6 @@ link: https://github.com/lingdongbudong/Comfyui-K2-Editorial
 source: github
 installed: false
 addedAt: 2026-12-04
-tags:
-  - 绘图
-  - 视觉设计
 ---
 
 ## 适用场景与用法

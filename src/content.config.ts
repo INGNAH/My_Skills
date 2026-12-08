@@ -20,7 +20,6 @@ const skills = defineCollection({
     link: z.string().url(),
     source: z.enum(['github', 'web']).optional(),
     installed: z.boolean().optional(),
-    tags: z.array(z.string()).default([]),
     install: z.string().optional(),
     cover: z.string().optional(),
     rating: z.number().int().min(1).max(5).optional(),

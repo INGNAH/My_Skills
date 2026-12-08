@@ -25,6 +25,9 @@ export function summarizeCategories(skills: SkillEntry[]): CategoryWithCount[] {
     counts.set(cat, (counts.get(cat) || 0) + 1);
   }
 
+  const otherCount = counts.get('其他') ?? 0;
+  counts.delete('其他');
+  counts.set('其他', otherCount);
   return Array.from(counts.entries()).map(([name, count]) => ({
     ...getCategoryMeta(name),
     count,

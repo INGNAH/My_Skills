@@ -7,8 +7,6 @@ link: https://github.com/qqxpee/antigravity2-cn
 source: github
 installed: true
 addedAt: 2026-12-03
-tags:
-  - 工具
 install: "直接下载 ZIP 压缩包后，点击本地安装"
 ---
 

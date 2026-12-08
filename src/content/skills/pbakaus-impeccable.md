@@ -6,7 +6,6 @@ source: github
 draft: true
 category: 网页与界面
 summary: 让编码助手评审页面布局、配色与可读性，按优先级列出问题，再逐块调整界面。
-tags: [前端, 设计, 可访问性]
 tools: [claude, codex, agy]
 install: npx impeccable install
 addedAt: 2026-12-04

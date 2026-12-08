@@ -7,9 +7,6 @@ link: https://github.com/hugohe3/ppt-master
 source: github
 installed: true
 addedAt: 2026-11-23
-tags:
-  - 文档类
-  - 演示
 ---
 
 ## 适用场景与用法

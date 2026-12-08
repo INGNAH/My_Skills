@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
+import Tape from '../../components/Tape.astro';
 import Sidebar from '../../components/Sidebar.astro';
 import SortBar from '../../components/SortBar.astro';
 import SkillCard from '../../components/SkillCard.astro';
@@ -59,8 +60,12 @@ const { category, categories, totalCount, skills } = Astro.props;
         {skills.map((skill) => <SkillCard skill={skill} />)}
       </div>
 
-      <div class="empty-note" data-empty-search hidden>
-        当前分类下没有匹配的 Skill。
+      <div class="empty-note" data-empty-search hidden={skills.length > 0}>
+        {skills.length ? '当前分类下没有匹配的 Skill。' : <>
+          <Tape colorVar={category.colorVar} />
+          这个分类还没有 Skill。
+          <small>点<span class="desktop-direction">左下</span>「收录」添加第一条</small>
+        </>}
       </div>
     </main>
   </div>

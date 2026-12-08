@@ -19,7 +19,10 @@ const CATEGORY_MAP: Record<string, Omit<CategoryMeta, 'name'>> = {
   知识: { slug: 'knowledge', icon: 'cat-knowledge', colorVar: '--m6' },
   工具: { slug: 'tools', icon: 'cat-tools', colorVar: '--m2' },
   网页与界面: { slug: 'ui-web', icon: 'cat-ui', colorVar: '--m5' },
+  其他: { slug: 'other', icon: 'cat-default', colorVar: '--m6' },
 };
+
+export const PRESET_CATEGORIES = Object.keys(CATEGORY_MAP);
 
 const warnedUnconfigured = new Set<string>();
 

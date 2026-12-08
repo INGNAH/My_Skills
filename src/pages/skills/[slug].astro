@@ -48,7 +48,6 @@ const {
   category,
   summary,
   link,
-  tags = [],
   install,
   cover,
   rating,
@@ -232,19 +231,6 @@ try {
               <p id="detail-installed-status" role="status" aria-live="polite"></p>
             </div>
           </div>
-
-          {
-            tags.length > 0 && (
-              <div class="ledger-item is-tags">
-                <span class="ledger-label">标签</span>
-                <div class="tag-chips">
-                  {tags.map((tag) => (
-                    <span class="tag-chip">#{tag}</span>
-                  ))}
-                </div>
-              </div>
-            )
-          }
 
           {
             tools.length > 0 && (
@@ -825,7 +811,6 @@ try {
     font-size: 14px;
   }
 
-  .ledger-item.is-tags,
   .ledger-item.is-tools {
     align-items: start;
   }
@@ -901,7 +886,6 @@ try {
     flex-shrink: 0;
   }
 
-  .tag-chips,
   .tool-list {
     justify-self: end;
     max-width: 82%;
@@ -909,15 +893,6 @@ try {
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 5px;
-  }
-
-  .tag-chip {
-    background: var(--chip);
-    border: 1px solid var(--dash);
-    border-radius: var(--r-hand);
-    padding: 1px 7px;
-    font-size: 13px;
-    color: var(--sub);
   }
 
   .tool-pill {

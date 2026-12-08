@@ -1,4 +1,5 @@
 ---
+import DropdownChevron from './DropdownChevron.astro';
 const choices = [
   { value: 'addedAt', label: '收录时间' },
   { value: 'pushedAt', label: '最近更新' },
@@ -9,12 +10,10 @@ const choices = [
 <div class="sort-bar">
   <span id="sort-label">排序</span>
   <div class="sort-menu">
-    <button type="button" id="skill-sort" aria-haspopup="listbox" aria-expanded="false"
+    <button class="dropdown-trigger" type="button" id="skill-sort" aria-haspopup="listbox" aria-expanded="false"
       aria-controls="sort-options" aria-labelledby="sort-label sort-value">
       <span id="sort-value">{choices[0].label}</span>
-      <svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true">
-        <path d="m2 2.5 4.8 5L12 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
+      <DropdownChevron />
     </button>
     <ul id="sort-options" role="listbox" aria-labelledby="sort-label" hidden>
       {choices.map(({ value, label }, i) => (
@@ -128,16 +127,6 @@ const choices = [
     font: 15px var(--disp); color: var(--sub); white-space: nowrap;
   }
   .sort-menu { position: relative; }
-  button {
-    display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px;
-    color: var(--ink); background: var(--card); font: inherit; cursor: pointer;
-    border: 2px solid var(--line); border-radius: var(--r-hand); box-shadow: 2px 3px 0 var(--shadow);
-  }
-  button:hover { background: var(--chip); }
-  button:focus-visible { outline: none; box-shadow: 2px 3px 0 var(--shadow), 0 0 0 2px var(--accent); }
-  button svg { transition: transform .15s ease; }
-  button[aria-expanded="true"] svg { transform: rotate(180deg); }
-  @media (prefers-reduced-motion: reduce) { button svg { transition: none; } }
   ul {
     position: absolute; top: calc(100% + 6px); right: 0; min-width: 100%; z-index: 30;
     padding: 6px; margin: 0; list-style: none; background: var(--card); color: var(--ink);

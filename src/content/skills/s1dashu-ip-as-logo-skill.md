@@ -7,9 +7,6 @@ link: https://github.com/s1dashu/ip-as-logo-skill
 source: github
 installed: false
 addedAt: 2026-12-04
-tags:
-  - 绘图
-  - 视觉设计
 ---
 
 ## 适用场景与用法
