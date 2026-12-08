@@ -8,6 +8,7 @@ source: github
 installed: false
 addedAt: 2026-11-30
 install: "https://zhizaofde.com/wiki/"
+rating: 3
 ---
 
 ## 适用场景与用法
