@@ -10,6 +10,7 @@ tags:
   - 视频
   - 影像
 installed: true
+rating: 4
 ---
 
 ## 适用场景与用法
