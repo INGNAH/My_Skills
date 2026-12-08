@@ -8,6 +8,7 @@ source: github
 installed: true
 addedAt: 2026-12-03
 install: "npx -y agy-fast install"
+rating: 3
 ---
 
 ## 适用场景与用法
