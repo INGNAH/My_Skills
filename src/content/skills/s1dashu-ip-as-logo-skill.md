@@ -28,4 +28,4 @@ ip-as-logo这是一个简洁的代理技能，用于生成极其简单、可爱�
 
 它遵循开放的代理技能格式，旨在与任何兼容的 AI 代理配合使用，而不是与特定的代理产品绑定。
 
-您还可以浏览免费的IP 作为 Logo Skill 网站，这是一个由 Cloudflare R2 和 Supabase 支持的可搜索库。
+您还可以浏览免费的IP 作为 Logo Skill 网站，这是一个由 Cloudflare R2 和 Supabase 支持的可搜索库。https://visualskills.dev/ip-as-logo
