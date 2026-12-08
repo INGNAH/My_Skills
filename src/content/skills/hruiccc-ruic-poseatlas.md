@@ -10,6 +10,7 @@ tags:
   - 网站
 install: "https://hruiccc.github.io/RuiC-PoseAtlas/ 在线网站"
 installed: true
+rating: 5
 ---
 
 ## 适用场景与用法
