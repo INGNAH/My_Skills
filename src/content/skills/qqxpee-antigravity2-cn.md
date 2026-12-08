@@ -8,6 +8,7 @@ source: github
 installed: true
 addedAt: 2026-12-03
 install: "直接下载 ZIP 压缩包后，点击本地安装"
+rating: 5
 ---
 
 ## 适用场景与用法
