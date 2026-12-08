@@ -9,7 +9,7 @@ addedAt: 2026-12-03
 tags:
   - 视频
   - 影像
-installed: true
+installed: false
 ---
 
 ## 适用场景与用法
