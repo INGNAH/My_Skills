@@ -5,11 +5,11 @@ category: 视频
 summary: 在 Antigravity 内置浏览器中使用 Google Flow 创作流程。
 link: https://github.com/WeZZard/antigravity-flow
 source: github
-installed: false
 addedAt: 2026-12-03
 tags:
   - 视频
   - 影像
+installed: true
 ---
 
 ## 适用场景与用法
